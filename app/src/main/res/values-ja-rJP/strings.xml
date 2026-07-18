@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Looseleaf</string>
+    <string name="startup_loading">ローカルノートを準備しています…</string>
+    <string name="startup_error_title">ローカルストレージを開けません</string>
+    <string name="startup_error_message">ノートデータベースを初期化できませんでした。アプリを再起動し、問題が続く場合はバックアップを保存してから再インストールしてください。</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">ホーム</string>
+    <string name="nav_search">検索</string>
+    <string name="nav_settings">設定</string>
+
+    <!-- Home Screen -->
+    <string name="home_create_notebook">新しいノートブックを作成</string>
+    <string name="home_empty_title">ノートブックがありません</string>
+    <string name="home_empty_subtitle">＋をタップして、最初のノートブックを作成しましょう</string>
+    <string name="home_notebook_pages">%d 枚のページ</string>
+    <string name="home_delete_confirm">「%s」を削除しますか？この操作は取り消せません。</string>
+    <string name="home_delete">削除</string>
+    <string name="home_cancel">キャンセル</string>
+    <string name="home_fab_new">新規</string>
+    <string name="home_create_sheet_title">新規作成またはインポート</string>
+    <string name="home_import_content">コンテンツをインポート</string>
+    <string name="home_notebook_options">ノートブックのオプション</string>
+    <string name="home_export_notebook">エクスポート</string>
+    <string name="home_rename_title">ノートブック名を変更</string>
+    <string name="home_recent_section">最近のページ</string>
+    <string name="home_notebooks_section">ノートブック</string>
+    <string name="home_creating_notebook">作成中…</string>
+    <string name="home_deleting_notebook">削除中…</string>
+    <string name="home_renaming_notebook">名前を変更中…</string>
+    <string name="home_delete_failed">削除に失敗しました</string>
+    <string name="home_rename_failed">名前の変更に失敗しました</string>
+    <string name="home_operation_success">完了</string>
+
+    <!-- Notebook Screen -->
+    <string name="notebook_no_pages">ページがありません</string>
+    <string name="notebook_create_hint">下の＋をタップして作成開始</string>
+    <string name="notebook_new_page">新しいページ</string>
+    <string name="notebook_import">ファイルからインポート</string>
+    <string name="notebook_clipboard">クリップボード編集</string>
+    <string name="notebook_direct_input">直接入力</string>
+    <string name="notebook_search">検索</string>
+    <string name="notebook_ai">AI ナレッジベース</string>
+    <string name="notebook_more">もっと</string>
+    <string name="notebook_import_content">コンテンツをインポート</string>
+    <string name="notebook_export">全体をエクスポート</string>
+    <string name="notebook_page_options">ページのオプション</string>
+    <string name="notebook_delete_page">ページを削除</string>
+    <string name="notebook_delete_page_confirm">「%s」を削除しますか？この操作は元に戻せません。</string>
+    <string name="notebook_creating_page">ページを作成中…</string>
+    <string name="notebook_deleting_page">ページを削除中…</string>
+    <string name="notebook_create_page_failed">ページを作成できませんでした</string>
+    <string name="notebook_delete_page_failed">ページを削除できませんでした</string>
+    <string name="notebook_operation_success">完了</string>
+
+    <!-- Editor Screen -->
+    <string name="editor_save">保存</string>
+    <string name="editor_ai_action">AI アクション</string>
+    <string name="editor_continue">続きを書く</string>
+    <string name="editor_rewrite">書き直し</string>
+    <string name="editor_summarize">要約</string>
+    <string name="editor_polish">磨き上げる</string>
+    <string name="editor_saved">保存済み</string>
+    <string name="editor_save_failed">保存に失敗しました</string>
+    <string name="editor_save_loading">読み込み中…</string>
+    <string name="editor_save_editing">編集中…</string>
+    <string name="editor_save_saving">保存中…</string>
+    <string name="editor_ai_config_required">設定でAPIキーを設定してください</string>
+    <string name="editor_ai_complete">AIアクション完了</string>
+    <string name="editor_ai_failed">AIアクションに失敗しました</string>
+
+    <!-- Import Screen -->
+    <string name="import_title">コンテンツをインポート</string>
+    <string name="import_from_file">ファイルからインポート</string>
+    <string name="import_from_file_desc">.txt、.md、.pdf、Word、.zipに対応</string>
+    <string name="import_clipboard">クリップボードからインポート</string>
+    <string name="import_clipboard_desc">クリップボードからテキストを貼り付け、分割インポートに対応</string>
+    <string name="import_direct">直接入力</string>
+    <string name="import_direct_desc">テキストを手動で入力または貼り付け</string>
+    <string name="import_split_options">詳細な分割オプション</string>
+    <string name="import_hide_split">分割設定を隠す</string>
+    <string name="import_start">インポート開始</string>
+    <string name="import_progress">インポート中...</string>
+    <string name="import_success">%d 枚のページをインポートしました</string>
+    <string name="import_split_mode_none">全体としてインポート</string>
+    <string name="import_split_mode_empty_lines">空行で分割</string>
+    <string name="import_split_mode_chapters">チャプターで分割</string>
+    <string name="import_split_mode_both">複合分割</string>
+    <string name="import_empty_line_threshold">連続する空行数</string>
+    <string name="import_markdown_headers">Markdown見出しを検出</string>
+    <string name="import_chinese_chapters">中国語チャプターを検出</string>
+    <string name="import_deduplicate">分割前に重複除去</string>
+    <string name="import_select_file_type">ファイルタイプを選択</string>
+    <string name="import_file_type_all">すべての対応ファイル</string>
+    <string name="import_file_type_text">テキストファイル (.txt, .md)</string>
+    <string name="import_file_type_pdf">PDFファイル (.pdf)</string>
+    <string name="import_file_type_word">Wordドキュメント (.docx, .doc)</string>
+    <string name="import_file_type_zip">ZIPアーカイブ (.zip)</string>
+    <string name="import_text_input_title">コンテンツを入力</string>
+    <string name="import_text_input_title_label">タイトル（任意）</string>
+    <string name="import_text_input_content_label">コンテンツ</string>
+    <string name="import_text_input_submit">インポート</string>
+    <string name="import_failed_parse">インポート内容を解析できません。形式を確認して再試行してください</string>
+    <string name="import_failed_io">ファイルを読み取れません。別のファイルを選んで再試行してください</string>
+    <string name="import_failed_empty">内容を空にすることはできません</string>
+    <string name="import_failed_generic">インポートに失敗しました。後でもう一度お試しください</string>
+    <string name="import_retry">再試行</string>
+    <string name="import_change_source">ソースを変更</string>
+    <string name="import_success_title">インポート完了</string>
+    <string name="import_success_open_notebook">ノートブックを開く</string>
+
+    <!-- Search Screen -->
+    <string name="search_placeholder">ノートブック、ページ、タグを検索...</string>
+    <string name="search_empty">少なくとも2文字入力して検索を開始</string>
+    <string name="search_not_found">「%s」の結果は見つかりませんでした</string>
+    <string name="search_clear">クリア</string>
+    <string name="search_failed">検索に失敗しました。しばらくしてから再試行してください。</string>
+    <string name="search_searching">検索中</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">設定</string>
+    <string name="settings_ai_section">AI設定</string>
+    <string name="settings_ai_api_key">APIキー</string>
+    <string name="settings_ai_api_key_placeholder">sk-xxxxxxxxxxxx</string>
+    <string name="settings_ai_base_url">Base URL</string>
+    <string name="settings_ai_base_url_placeholder">https://api.deepseek.com/v1</string>
+    <string name="settings_ai_model">モデル選択</string>
+    <string name="settings_ai_save">AI設定を保存</string>
+    <string name="settings_appearance_section">外観設定</string>
+    <string name="settings_dark_mode">ダークモード</string>
+    <string name="settings_theme_mode">テーマモード</string>
+    <string name="settings_theme_auto">システムに合わせる</string>
+    <string name="settings_theme_light">ライト</string>
+    <string name="settings_theme_dark">ダーク</string>
+    <string name="settings_reduced_motion">動きを減らす</string>
+    <string name="settings_font_size">フォントサイズ</string>
+    <string name="settings_font_family">フォントスタイル</string>
+    <string name="settings_font_default">システムデフォルト</string>
+    <string name="settings_font_serif">セリフ体</string>
+    <string name="settings_font_monospace">モノスペース</string>
+    <string name="settings_import_section">インポート設定</string>
+    <string name="settings_default_split">デフォルト分割ルール</string>
+    <string name="settings_split_none">分割しない</string>
+    <string name="settings_split_empty_lines">空行で分割</string>
+    <string name="settings_split_chapters">チャプターで分割</string>
+    <string name="settings_split_both">複合分割</string>
+    <string name="settings_default_deduplicate">デフォルトの重複除去</string>
+    <string name="settings_preserve_pdf">PDFレイアウトを保持</string>
+    <string name="settings_performance_section">パフォーマンス設定</string>
+    <string name="settings_animations">アニメーション効果</string>
+    <string name="settings_data_section">データ管理</string>
+    <string name="settings_cache_size">キャッシュサイズ</string>
+    <string name="settings_clear_cache">キャッシュをクリア</string>
+    <string name="settings_backup">今すぐバックアップ</string>
+    <string name="settings_restore">ファイルから復元</string>
+    <string name="settings_batch_export">バッチエクスポート</string>
+    <string name="settings_about_section">アプリについて</string>
+    <string name="settings_version">アプリバージョン</string>
+    <string name="settings_license">オープンソースライセンス</string>
+    <string name="settings_repository">プロジェクトリポジトリ</string>
+
+    <!-- AI Chat Screen -->
+    <string name="ai_chat_title">AIナレッジベース</string>
+    <string name="ai_chat_placeholder">ナレッジベースに質問...</string>
+    <string name="ai_chat_send">送信</string>
+    <string name="ai_chat_thinking">考え中...</string>
+    <string name="ai_chat_empty_title">AIナレッジベース</string>
+    <string name="ai_chat_empty_subtitle">現在のノートブックコンテンツに基づくスマートQ&amp;A</string>
+    <string name="ai_chat_no_content">関連コンテンツが見つかりませんでした。まずノートブックにコンテンツを追加してください。</string>
+    <string name="ai_chat_service_unavailable">申し訳ありません。AIサービスは一時的に利用できません</string>
+
+    <!-- Backup/Restore -->
+    <string name="backup_title">バックアップと復元</string>
+    <string name="backup_last_time">最終バックアップ</string>
+    <string name="backup_now">今すぐバックアップ</string>
+    <string name="backup_restoring">復元中...</string>
+    <string name="backup_restored">復元成功</string>
+    <string name="backup_failed">復元に失敗しました</string>
+    <string name="backup_tips">バックアップではすべてのノートブックと設定が保存されます。復元するとバックアップファイルからデータが復元されます。</string>
+
+    <!-- Batch Export -->
+    <string name="batch_export_title">バッチエクスポート</string>
+    <string name="batch_export_select_all">すべて選択</string>
+    <string name="batch_export_deselect_all">選択解除</string>
+    <string name="batch_export_selected">%d 件のノートブックを選択中</string>
+    <string name="batch_export_start">選択したものをエクスポート</string>
+    <string name="batch_export_complete">エクスポート完了</string>
+
+    <!-- Export -->
+    <string name="export_format_title">エクスポート形式を選択</string>
+    <string name="export_format_txt">プレーンテキスト (.txt)</string>
+    <string name="export_format_md">Markdown (.md)</string>
+    <string name="export_format_zip">ZIPアーカイブ (.zip)</string>
+    <string name="export_complete">エクスポート成功</string>
+    <string name="export_failed">エクスポートに失敗しました</string>
+
+    <!-- Common -->
+    <string name="common_back">戻る</string>
+    <string name="common_confirm">確認</string>
+    <string name="common_delete">削除</string>
+    <string name="common_edit">編集</string>
+    <string name="common_done">完了</string>
+    <string name="common_loading">読み込み中...</string>
+    <string name="common_error">エラーが発生しました</string>
+    <string name="common_retry">再試行</string>
+    <string name="common_empty">データがありません</string>
+    <string name="common_cancel">キャンセル</string>
+    <string name="common_new">新規作成</string>
+    <string name="common_rename">名前を変更</string>
+    <string name="common_change_color">色を変更</string>
+    <string name="common_change_cover">表紙を変更</string>
+
+    <!-- Page -->
+    <string name="page_untitled">無題</string>
+    <string name="page_double_tap_edit">ダブルタップして編集...</string>
+    <string name="page_words">%d 文字</string>
+    <string name="page_new_blank">新しい空白ページ</string>
+
+    <!-- New Notebook Dialog -->
+    <string name="new_notebook_title">新しいノートブック</string>
+    <string name="new_notebook_label">名前をつける</string>
+    <string name="new_notebook_placeholder">例：読書メモ、仕事メモ...</string>
+    <string name="new_notebook_create">作成</string>
+    <string name="new_notebook_created">「%s」を作成しました</string>
+    <string name="new_notebook_failed">作成に失敗しました</string>
+
+    <!-- Export Dialog -->
+    <string name="export_dialog_title">エクスポート形式を選択</string>
+    <string name="export_dialog_txt_desc">すべてのページを単一のプレーンテキストファイルに結合</string>
+    <string name="export_dialog_md_desc">すべてのページを単一のMarkdownファイルに結合</string>
+    <string name="export_dialog_zip_desc">各ページを個別ファイルとして保存しZIPにパック</string>
+    <string name="export_dialog_cancel">キャンセル</string>
+    <string name="export_progress_text">エクスポート中…</string>
+    <string name="export_save_failed">保存に失敗しました: %s</string>
+    <string name="export_no_pages">エクスポートに失敗しました：エクスポートするページがありません</string>
+    <string name="export_retry">エクスポートに失敗しました。もう一度お試しください</string>
+
+    <!-- NavGraph -->
+    <string name="nav_shared_import">共有インポート</string>
+    <string name="nav_import_success">%d 枚のページをインポートしました</string>
+
+    <!-- Home Screen -->
+    <string name="home_global_search">グローバル検索</string>
+
+    <!-- Editor Screen -->
+    <string name="editor_share_untitled">ページを共有</string>
+
+    <!-- Batch Export -->
+    <string name="batch_export_progress" formatted="false">エクスポート中: %s (%d%%)</string>
+    <string name="batch_export_selected_count">選択した %d 件のノートブックをエクスポート</string>
+    <string name="batch_export_select_first">まずノートブックを選択してください</string>
+    <string name="batch_export_go_home">ホームへ作成</string>
+    <string name="batch_export_pages_unit">枚のページ</string>
+
+    <!-- Backup/Restore -->
+    <string name="backup_backing_up">バックアップ中…</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_ai_save_btn">保存</string>
+    <string name="settings_ai_status_configured">設定済み</string>
+    <string name="settings_ai_status_missing">未設定</string>
+    <string name="settings_font_size_unit">sp</string>
+
+    <!-- Clipboard Privacy (Android 14+) -->
+    <string name="clipboard_privacy_notice">プライバシー保護のためクリップボードアクセスが制限されています。手動で貼り付けてください</string>
+</resources>

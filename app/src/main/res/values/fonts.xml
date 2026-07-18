@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 字体样式 -->
+    <string name="font_default">系统默认</string>
+    <string name="font_serif">衬线体</string>
+    <string name="font_monospace">等宽体</string>
+</resources>

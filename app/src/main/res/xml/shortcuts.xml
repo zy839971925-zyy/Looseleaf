@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 新建活页本 -->
+    <shortcut
+        android:shortcutId="new_notebook"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground_bitmap"
+        android:shortcutShortLabel="@string/common_new"
+        android:shortcutLongLabel="@string/home_create_notebook">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.looseleaf"
+            android:targetClass="com.looseleaf.ui.screen.home.HomeActivity" />
+    </shortcut>
+    <!-- AI 知识库 -->
+    <shortcut
+        android:shortcutId="ai_chat"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground_bitmap"
+        android:shortcutShortLabel="@string/nav_search"
+        android:shortcutLongLabel="@string/notebook_ai">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.looseleaf"
+            android:targetClass="com.looseleaf.ui.screen.home.HomeActivity" />
+    </shortcut>
+    <!-- 导入文件 -->
+    <shortcut
+        android:shortcutId="import_file"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground_bitmap"
+        android:shortcutShortLabel="@string/notebook_import"
+        android:shortcutLongLabel="@string/notebook_import">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.looseleaf"
+            android:targetClass="com.looseleaf.ui.screen.home.HomeActivity" />
+    </shortcut>
+</shortcuts>

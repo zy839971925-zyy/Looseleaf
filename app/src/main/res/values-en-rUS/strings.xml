@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Looseleaf</string>
+    <string name="startup_loading">Preparing your local notes…</string>
+    <string name="startup_error_title">Local storage could not be opened</string>
+    <string name="startup_error_message">Looseleaf could not initialize the notes database. Restart the app; if the problem continues, preserve any backup before reinstalling.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Home Screen -->
+    <string name="home_create_notebook">New Notebook</string>
+    <string name="home_empty_title">No notebooks yet</string>
+    <string name="home_empty_subtitle">Tap + to create your first notebook</string>
+    <string name="home_notebook_pages">%d pages</string>
+    <string name="home_delete_confirm">Delete "%s"? This cannot be undone.</string>
+    <string name="home_delete">Delete</string>
+    <string name="home_cancel">Cancel</string>
+    <string name="home_fab_new">New</string>
+    <string name="home_create_sheet_title">New or import</string>
+    <string name="home_import_content">Import content</string>
+    <string name="home_notebook_options">Notebook options</string>
+    <string name="home_export_notebook">Export</string>
+    <string name="home_rename_title">Rename notebook</string>
+    <string name="home_recent_section">Recent pages</string>
+    <string name="home_notebooks_section">Notebooks</string>
+    <string name="home_creating_notebook">Creating…</string>
+    <string name="home_deleting_notebook">Deleting…</string>
+    <string name="home_renaming_notebook">Renaming…</string>
+    <string name="home_delete_failed">Delete failed</string>
+    <string name="home_rename_failed">Rename failed</string>
+    <string name="home_operation_success">Done</string>
+
+    <!-- Notebook Screen -->
+    <string name="notebook_no_pages">No pages yet</string>
+    <string name="notebook_create_hint">Tap + below to create one</string>
+    <string name="notebook_new_page">New Page</string>
+    <string name="notebook_import">Import from File</string>
+    <string name="notebook_clipboard">Clipboard</string>
+    <string name="notebook_direct_input">Direct Input</string>
+    <string name="notebook_search">Search</string>
+    <string name="notebook_ai">AI Knowledge Base</string>
+    <string name="notebook_more">More</string>
+    <string name="notebook_import_content">Import Content</string>
+    <string name="notebook_export">Export Entire Book</string>
+    <string name="notebook_page_options">Page options</string>
+    <string name="notebook_delete_page">Delete page</string>
+    <string name="notebook_delete_page_confirm">Delete "%s"? This cannot be undone.</string>
+    <string name="notebook_creating_page">Creating page…</string>
+    <string name="notebook_deleting_page">Deleting page…</string>
+    <string name="notebook_create_page_failed">Could not create page</string>
+    <string name="notebook_delete_page_failed">Could not delete page</string>
+    <string name="notebook_operation_success">Done</string>
+
+    <!-- Editor Screen -->
+    <string name="editor_save">Save</string>
+    <string name="editor_ai_action">AI Action</string>
+    <string name="editor_continue">Continue Writing</string>
+    <string name="editor_rewrite">Rewrite</string>
+    <string name="editor_summarize">Summarize</string>
+    <string name="editor_polish">Polish</string>
+    <string name="editor_saved">Saved</string>
+    <string name="editor_save_failed">Save failed</string>
+    <string name="editor_save_loading">Loading…</string>
+    <string name="editor_save_editing">Editing…</string>
+    <string name="editor_save_saving">Saving…</string>
+    <string name="editor_ai_config_required">Please configure API Key in Settings</string>
+    <string name="editor_ai_complete">AI action complete</string>
+    <string name="editor_ai_failed">AI action failed</string>
+
+    <!-- Import Screen -->
+    <string name="import_title">Import Content</string>
+    <string name="import_from_file">Import from File</string>
+    <string name="import_from_file_desc">Supports .txt, .md, .pdf, Word, .zip</string>
+    <string name="import_clipboard">Clipboard Import</string>
+    <string name="import_clipboard_desc">Paste text from clipboard, supports split import</string>
+    <string name="import_direct">Direct Input</string>
+    <string name="import_direct_desc">Manually enter or paste text</string>
+    <string name="import_split_options">Advanced Split Options</string>
+    <string name="import_hide_split">Hide Split Settings</string>
+    <string name="import_start">Start Import</string>
+    <string name="import_progress">Importing...</string>
+    <string name="import_success">Successfully imported %d pages</string>
+    <string name="import_split_mode_none">Import as Whole</string>
+    <string name="import_split_mode_empty_lines">Split by Empty Lines</string>
+    <string name="import_split_mode_chapters">Split by Chapters</string>
+    <string name="import_split_mode_both">Combined Split</string>
+    <string name="import_empty_line_threshold">Consecutive Empty Lines</string>
+    <string name="import_markdown_headers">Detect Markdown Headers</string>
+    <string name="import_chinese_chapters">Detect Chinese Chapters</string>
+    <string name="import_deduplicate">Deduplicate Before Split</string>
+    <string name="import_select_file_type">Select File Type</string>
+    <string name="import_file_type_all">All Supported Files</string>
+    <string name="import_file_type_text">Text Files (.txt, .md)</string>
+    <string name="import_file_type_pdf">PDF Files (.pdf)</string>
+    <string name="import_file_type_word">Word Documents (.docx, .doc)</string>
+    <string name="import_file_type_zip">ZIP Archives (.zip)</string>
+    <string name="import_text_input_title">Enter Content</string>
+    <string name="import_text_input_title_label">Title (Optional)</string>
+    <string name="import_text_input_content_label">Content</string>
+    <string name="import_text_input_submit">Import</string>
+    <string name="import_failed_parse">Could not parse the import content. Check the format and try again.</string>
+    <string name="import_failed_io">Could not read the file. Choose another file and try again.</string>
+    <string name="import_failed_empty">Content cannot be empty</string>
+    <string name="import_failed_generic">Import failed. Please try again later.</string>
+    <string name="import_retry">Retry</string>
+    <string name="import_change_source">Change source</string>
+    <string name="import_success_title">Import complete</string>
+    <string name="import_success_open_notebook">Open notebook</string>
+
+    <!-- Search Screen -->
+    <string name="search_placeholder">Search notebooks, pages, tags...</string>
+    <string name="search_empty">Enter at least 2 characters to search</string>
+    <string name="search_not_found">No results found for "%s"</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_failed">Search failed. Please try again.</string>
+    <string name="search_searching">Searching</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_ai_section">AI Settings</string>
+    <string name="settings_ai_api_key">API Key</string>
+    <string name="settings_ai_api_key_placeholder">sk-xxxxxxxxxxxx</string>
+    <string name="settings_ai_base_url">Base URL</string>
+    <string name="settings_ai_base_url_placeholder">https://api.deepseek.com/v1</string>
+    <string name="settings_ai_model">Model Selection</string>
+    <string name="settings_ai_save">Save AI Configuration</string>
+    <string name="settings_appearance_section">Appearance</string>
+    <string name="settings_dark_mode">Dark Mode</string>
+    <string name="settings_theme_mode">Theme Mode</string>
+    <string name="settings_theme_auto">Follow System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_reduced_motion">Reduce Motion</string>
+    <string name="settings_font_size">Font Size</string>
+    <string name="settings_font_family">Font Style</string>
+    <string name="settings_font_default">System Default</string>
+    <string name="settings_font_serif">Serif</string>
+    <string name="settings_font_monospace">Monospace</string>
+    <string name="settings_import_section">Import Settings</string>
+    <string name="settings_default_split">Default Split Rule</string>
+    <string name="settings_split_none">No Split</string>
+    <string name="settings_split_empty_lines">Split by Empty Lines</string>
+    <string name="settings_split_chapters">Split by Chapters</string>
+    <string name="settings_split_both">Combined Split</string>
+    <string name="settings_default_deduplicate">Default Deduplication</string>
+    <string name="settings_preserve_pdf">Preserve PDF Layout</string>
+    <string name="settings_performance_section">Performance</string>
+    <string name="settings_animations">Animations</string>
+    <string name="settings_data_section">Data Management</string>
+    <string name="settings_cache_size">Cache Size</string>
+    <string name="settings_clear_cache">Clear Cache</string>
+    <string name="settings_backup">Backup Now</string>
+    <string name="settings_restore">Restore from File</string>
+    <string name="settings_batch_export">Batch Export</string>
+    <string name="settings_about_section">About</string>
+    <string name="settings_version">App Version</string>
+    <string name="settings_license">Open Source License</string>
+    <string name="settings_repository">Project Repository</string>
+
+    <!-- AI Chat Screen -->
+    <string name="ai_chat_title">AI Knowledge Base</string>
+    <string name="ai_chat_placeholder">Ask about your notebook...</string>
+    <string name="ai_chat_send">Send</string>
+    <string name="ai_chat_thinking">Thinking...</string>
+    <string name="ai_chat_empty_title">AI Knowledge Base</string>
+    <string name="ai_chat_empty_subtitle">Smart Q&amp;A based on your notebook content</string>
+    <string name="ai_chat_no_content">No content found yet. Add content to your notebook first.</string>
+    <string name="ai_chat_service_unavailable">AI service temporarily unavailable</string>
+
+    <!-- Backup/Restore -->
+    <string name="backup_title">Backup &amp; Restore</string>
+    <string name="backup_last_time">Last Backup</string>
+    <string name="backup_now">Backup Now</string>
+    <string name="backup_restoring">Restoring...</string>
+    <string name="backup_restored">Restore successful</string>
+    <string name="backup_failed">Restore failed</string>
+    <string name="backup_tips">Backups save all notebooks and settings. Restore will recover data from backup file.</string>
+
+    <!-- Batch Export -->
+    <string name="batch_export_title">Batch Export</string>
+    <string name="batch_export_select_all">Select All</string>
+    <string name="batch_export_deselect_all">Deselect All</string>
+    <string name="batch_export_selected">%d notebooks selected</string>
+    <string name="batch_export_start">Export Selected</string>
+    <string name="batch_export_complete">Export Complete</string>
+
+    <!-- Export -->
+    <string name="export_format_title">Choose Export Format</string>
+    <string name="export_format_txt">Plain Text (.txt)</string>
+    <string name="export_format_md">Markdown (.md)</string>
+    <string name="export_format_zip">ZIP Archive (.zip)</string>
+    <string name="export_complete">Export Successful</string>
+    <string name="export_failed">Export Failed</string>
+
+    <!-- Common -->
+    <string name="common_back">Back</string>
+    <string name="common_confirm">OK</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_edit">Edit</string>
+    <string name="common_done">Done</string>
+    <string name="common_loading">Loading...</string>
+    <string name="common_error">Error</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_empty">No data</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_new">New</string>
+    <string name="common_rename">Rename</string>
+    <string name="common_change_color">Change Color</string>
+    <string name="common_change_cover">Change Cover</string>
+
+    <!-- Page -->
+    <string name="page_untitled">Untitled</string>
+    <string name="page_double_tap_edit">Double-tap to edit...</string>
+    <string name="page_words">%d words</string>
+    <string name="page_new_blank">New Blank Page</string>
+
+    <!-- New Notebook Dialog -->
+    <string name="new_notebook_title">New Notebook</string>
+    <string name="new_notebook_label">Name</string>
+    <string name="new_notebook_placeholder">e.g., Reading Notes, Work Notes...</string>
+    <string name="new_notebook_create">Create</string>
+    <string name="new_notebook_created">Created "%s"</string>
+    <string name="new_notebook_failed">Creation failed</string>
+
+    <!-- Export Dialog -->
+    <string name="export_dialog_title">Choose Export Format</string>
+    <string name="export_dialog_txt_desc">Merge all pages into a single plain text file</string>
+    <string name="export_dialog_md_desc">Merge all pages into a single Markdown file</string>
+    <string name="export_dialog_zip_desc">Save each page as a separate file and pack as ZIP</string>
+    <string name="export_dialog_cancel">Cancel</string>
+    <string name="export_progress_text">Exporting...</string>
+    <string name="export_save_failed">Save failed: %s</string>
+    <string name="export_no_pages">Export failed: no pages to export</string>
+    <string name="export_retry">Export failed, please try again</string>
+
+    <!-- NavGraph -->
+    <string name="nav_shared_import">Shared Import</string>
+    <string name="nav_import_success">Successfully imported %d pages</string>
+
+    <!-- Home Screen -->
+    <string name="home_global_search">Global Search</string>
+
+    <!-- Editor Screen -->
+    <string name="editor_share_untitled">Share Page</string>
+
+    <!-- Batch Export -->
+    <string name="batch_export_progress" formatted="false">Exporting: %s (%d%%)</string>
+    <string name="batch_export_selected_count">Export %d selected notebooks</string>
+    <string name="batch_export_select_first">Please select notebooks first</string>
+    <string name="batch_export_go_home">Go to Home</string>
+    <string name="batch_export_pages_unit">pages</string>
+
+    <!-- Backup/Restore -->
+    <string name="backup_backing_up">Backing up...</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_ai_save_btn">Save</string>
+    <string name="settings_ai_status_configured">Configured</string>
+    <string name="settings_ai_status_missing">Not configured</string>
+    <string name="settings_font_size_unit">sp</string>
+
+    <!-- Clipboard Privacy (Android 14+) -->
+    <string name="clipboard_privacy_notice">Clipboard access is restricted for privacy. Please paste manually.</string>
+</resources>

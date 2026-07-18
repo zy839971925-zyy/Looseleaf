@@ -1,0 +1,193 @@
+package com.looseleaf.domain.service
+
+import com.looseleaf.domain.model.AiAction
+import com.looseleaf.domain.model.AiConfig
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import okhttp3.Call
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+
+/**
+ * AI 服务接口
+ * 封装 DeepSeek API 调用
+ */
+interface AiService {
+
+    suspend fun chat(
+        config: AiConfig,
+        messages: List<ChatMessage>,
+        model: String = "deepseek-chat"
+    ): String
+
+    suspend fun embed(
+        config: AiConfig,
+        text: String,
+        model: String = "text-embedding-v3"
+    ): FloatArray
+
+    suspend fun embedBatch(
+        config: AiConfig,
+        texts: List<String>
+    ): List<FloatArray>
+
+    suspend fun generateTitle(
+        config: AiConfig,
+        content: String,
+        model: String = "deepseek-chat"
+    ): String
+
+    suspend fun generateTags(
+        config: AiConfig,
+        content: String,
+        count: Int = 5,
+        model: String = "deepseek-chat"
+    ): List<String>
+
+    suspend fun aiAction(
+        config: AiConfig,
+        content: String,
+        action: AiAction,
+        model: String = "deepseek-chat"
+    ): String
+}
+
+/**
+ * 聊天消息
+ */
+data class ChatMessage(
+    val role: String,
+    val content: String
+)
+
+/**
+ * DeepSeek API 实现 - 使用 OkHttp
+ */
+class DeepSeekAiService : AiService {
+
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .build()
+
+    private val gson = Gson()
+
+    override suspend fun chat(config: AiConfig, messages: List<ChatMessage>, model: String): String {
+        val body = gson.toJson(mapOf(
+            "model" to model,
+            "messages" to messages.map { mapOf("role" to it.role, "content" to it.content) },
+            "temperature" to 0.7
+        ))
+
+        val request = Request.Builder()
+            .url("${config.baseUrl}/chat/completions")
+            .header("Authorization", "Bearer ${config.apiKey}")
+            .header("Content-Type", "application/json")
+            .post(body.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val response = httpClient.newCall(request).execute()
+            parseChatResponse(response.body?.string() ?: "")
+        }
+    }
+
+    override suspend fun embed(config: AiConfig, text: String, model: String): FloatArray {
+        val body = gson.toJson(mapOf(
+            "model" to model,
+            "input" to text
+        ))
+
+        val request = Request.Builder()
+            .url("${config.baseUrl}/embeddings")
+            .header("Authorization", "Bearer ${config.apiKey}")
+            .header("Content-Type", "application/json")
+            .post(body.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val response = httpClient.newCall(request).execute()
+            parseEmbedResponse(response.body?.string() ?: "")
+        }
+    }
+
+    override suspend fun embedBatch(config: AiConfig, texts: List<String>): List<FloatArray> {
+        return texts.map { text ->
+            embed(config, text, config.embeddingModel)
+        }
+    }
+
+    override suspend fun generateTitle(config: AiConfig, content: String, model: String): String {
+        val messages = listOf(
+            ChatMessage("system", "你是一个专业的标题生成助手。"),
+            ChatMessage("user", "请为以下内容生成一个简洁的标题（不超过 20 个字）：\n\n$content")
+        )
+        return chat(config, messages, model)
+    }
+
+    override suspend fun generateTags(config: AiConfig, content: String, count: Int, model: String): List<String> {
+        val messages = listOf(
+            ChatMessage("system", "你是一个标签生成助手。"),
+            ChatMessage("user", "请为以下内容生成 $count 个关键词标签，用逗号分隔：\n\n$content")
+        )
+        val response = chat(config, messages, model)
+        return response.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .take(count)
+    }
+
+    override suspend fun aiAction(
+        config: AiConfig,
+        content: String,
+        action: AiAction,
+        model: String
+    ): String {
+        val prompt = when (action) {
+            AiAction.CONTINUE -> "请续写以下内容：\n\n$content"
+            AiAction.REWRITE -> "请改写以下内容，保持原意但改变表达方式：\n\n$content"
+            AiAction.SUMMARIZE -> "请总结以下内容：\n\n$content"
+            AiAction.POLISH -> "请润色以下内容，使其更加通顺优美：\n\n$content"
+        }
+        val messages = listOf(
+            ChatMessage("system", "你是一个专业的写作助手。"),
+            ChatMessage("user", prompt)
+        )
+        return chat(config, messages, model)
+    }
+
+    private fun parseChatResponse(body: String): String {
+        try {
+            val json = JsonParser.parseString(body).asJsonObject
+            val choices = json.getAsJsonArray("choices")
+            if (choices.isEmpty()) return ""
+            val firstChoice = choices[0].asJsonObject
+            val message = firstChoice.getAsJsonObject("message")
+            return message.get("content").asString
+        } catch (e: Exception) {
+            return ""
+        }
+    }
+
+    private fun parseEmbedResponse(body: String): FloatArray {
+        try {
+            val json = JsonParser.parseString(body).asJsonObject
+            val data = json.getAsJsonArray("data")
+            if (data.isEmpty()) return FloatArray(0)
+            val embedding = data[0].asJsonObject.getAsJsonArray("embedding")
+            return FloatArray(embedding.size()) { i ->
+                embedding[i].asFloat
+            }
+        } catch (e: Exception) {
+            return FloatArray(0)
+        }
+    }
+}

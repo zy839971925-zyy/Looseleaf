@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Claude-like warm coral / sand palette -->
+    <color name="primary">#D97757</color>
+    <color name="primary_light">#E8A088</color>
+    <color name="primary_dark">#5C3A2E</color>
+    <color name="accent">#C4A882</color>
+
+    <!-- Light mode -->
+    <color name="surface_light">#FFFFFF</color>
+    <color name="surface_variant_light">#F0EBE4</color>
+    <color name="on_surface_light">#2C2A25</color>
+    <color name="background_light">#FAF8F5</color>
+
+    <!-- Dark mode -->
+    <color name="surface_dark">#24211C</color>
+    <color name="surface_variant_dark">#2D2A24</color>
+    <color name="on_surface_dark">#F5F0EB</color>
+    <color name="background_dark">#1A1814</color>
+
+    <!-- 活页本预设颜色 -->
+    <color name="notebook_color_red">#E57373</color>
+    <color name="notebook_color_pink">#F06292</color>
+    <color name="notebook_color_purple">#BA68C8</color>
+    <color name="notebook_color_deep_purple">#9575CD</color>
+    <color name="notebook_color_indigo">#7986CB</color>
+    <color name="notebook_color_blue">#64B5F6</color>
+    <color name="notebook_color_light_blue">#4DD0E1</color>
+    <color name="notebook_color_teal">#4DB6AC</color>
+    <color name="notebook_color_green">#81C784</color>
+    <color name="notebook_color_light_green">#AED581</color>
+    <color name="notebook_color_amber">#FFB74D</color>
+    <color name="notebook_color_orange">#FF8A65</color>
+    <color name="notebook_color_brown">#A1887F</color>
+    <color name="notebook_color_gray">#9E9E9E</color>
+
+    <!-- Adaptive icon background — warm paper white matching brand art -->
+    <color name="ic_launcher_background">#FAF8F5</color>
+</resources>
