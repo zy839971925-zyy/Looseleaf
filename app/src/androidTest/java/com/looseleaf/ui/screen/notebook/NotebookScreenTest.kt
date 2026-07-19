@@ -53,7 +53,9 @@ class NotebookScreenTest {
                     onNavigateToSearch = {},
                     onNavigateBack = {},
                     onClearOperation = {},
-                    onConsumeImportRequest = {}
+                    onConsumeImportRequest = {},
+                    onMovePageUp = {},
+                    onMovePageDown = {}
                 )
             }
         }
@@ -101,7 +103,9 @@ class NotebookScreenTest {
                     onNavigateToSearch = {},
                     onNavigateBack = {},
                     onClearOperation = {},
-                    onConsumeImportRequest = {}
+                    onConsumeImportRequest = {},
+                    onMovePageUp = {},
+                    onMovePageDown = {}
                 )
             }
         }

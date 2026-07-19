@@ -144,6 +144,20 @@ internal class InMemoryPageDao : PageDao {
         publish()
     }
 
+    override suspend fun swapSortOrder(id1: Long, id2: Long) {
+        val p1 = pages[id1] ?: return
+        val p2 = pages[id2] ?: return
+        val tmp = p1.sortOrder
+        pages[id1] = p1.copy(sortOrder = p2.sortOrder)
+        pages[id2] = p2.copy(sortOrder = tmp)
+        publish()
+    }
+
+    override suspend fun moveToNotebook(pageId: Long, targetNotebookId: Long) {
+        pages[pageId]?.let { pages[pageId] = it.copy(notebookId = targetNotebookId) }
+        publish()
+    }
+
     override suspend fun deleteAllPages() {
         pages.clear()
         publish()

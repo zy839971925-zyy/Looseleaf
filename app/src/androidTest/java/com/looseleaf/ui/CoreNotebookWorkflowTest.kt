@@ -201,7 +201,9 @@ class CoreNotebookWorkflowTest {
                         onClearOperation = {
                             notebookState = notebookState.copy(operation = OperationState.Idle)
                         },
-                        onConsumeImportRequest = {}
+                        onConsumeImportRequest = {},
+                        onMovePageUp = {},
+                        onMovePageDown = {}
                     )
 
                     Step.Editor -> EditorScreen(

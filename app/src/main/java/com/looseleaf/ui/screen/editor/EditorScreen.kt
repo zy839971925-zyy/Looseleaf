@@ -5,6 +5,9 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,8 +56,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.VerticalScrollbar
-import androidx.compose.material3.rememberScrollbarAdapter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,15 +65,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -85,6 +90,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /**
  * Full-screen editor driven by [EditorUiState].
@@ -121,6 +127,16 @@ fun EditorScreen(
     var showStreamDialog by remember { mutableStateOf(false) }
     var currentAiAction by remember { mutableStateOf<AiAction?>(null) }
 
+    // Local TextFieldValue preserves selection/cursor while content remains VM-owned.
+    var textFieldValue by remember {
+        mutableStateOf(
+            TextFieldValue(
+                text = uiState.content,
+                selection = TextRange(uiState.content.length)
+            )
+        )
+    }
+
     // Image insertion
     val imageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -140,16 +156,6 @@ fun EditorScreen(
         )
         textFieldValue = updated
         onContentChanged(updated.text)
-    }
-
-    // Local TextFieldValue preserves selection/cursor while content remains VM-owned.
-    var textFieldValue by remember {
-        mutableStateOf(
-            TextFieldValue(
-                text = uiState.content,
-                selection = TextRange(uiState.content.length)
-            )
-        )
     }
 
     // Parse content:// image URIs from markdown for preview strip.
@@ -400,8 +406,6 @@ fun EditorScreen(
             // Editor area with scrollbar
             Box(modifier = Modifier.weight(1f)) {
                 val scrollState = rememberScrollState()
-                val scrollbarAdapter = rememberScrollbarAdapter(scrollState)
-
                 BasicTextField(
                     value = textFieldValue,
                     onValueChange = { next ->
@@ -423,8 +427,8 @@ fun EditorScreen(
                     enabled = uiState.saveState !is SaveState.Loading && !uiState.isAiLoading
                 )
 
-                VerticalScrollbar(
-                    adapter = scrollbarAdapter,
+                AndroidVerticalScrollbar(
+                    scrollState = scrollState,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .fillMaxHeight()
@@ -504,6 +508,104 @@ fun EditorScreen(
                 }
             }
         )
+    }
+}
+
+internal fun scrollbarThumbHeight(
+    trackHeight: Float,
+    maxScroll: Int,
+    minimumThumbHeight: Float
+): Float {
+    if (trackHeight <= 0f) return 0f
+    if (maxScroll <= 0) return trackHeight
+
+    val contentHeight = trackHeight + maxScroll
+    val proportionalHeight = trackHeight * (trackHeight / contentHeight)
+    return proportionalHeight.coerceIn(
+        minimumValue = minimumThumbHeight.coerceAtMost(trackHeight),
+        maximumValue = trackHeight
+    )
+}
+
+internal fun scrollbarThumbOffset(
+    scrollValue: Int,
+    maxScroll: Int,
+    trackHeight: Float,
+    thumbHeight: Float
+): Float {
+    val availableTrack = trackHeight - thumbHeight
+    if (maxScroll <= 0 || availableTrack <= 0f) return 0f
+    return availableTrack * (scrollValue.coerceIn(0, maxScroll).toFloat() / maxScroll)
+}
+
+internal fun scrollbarScrollDelta(
+    dragDelta: Float,
+    maxScroll: Int,
+    trackHeight: Float,
+    thumbHeight: Float
+): Float {
+    val availableTrack = trackHeight - thumbHeight
+    if (maxScroll <= 0 || availableTrack <= 0f) return 0f
+    return dragDelta * maxScroll / availableTrack
+}
+
+@Composable
+private fun AndroidVerticalScrollbar(
+    scrollState: ScrollState,
+    modifier: Modifier = Modifier
+) {
+    var trackHeight by remember { mutableStateOf(0f) }
+    val density = LocalDensity.current
+    val minimumThumbHeight = with(density) { 48.dp.toPx() }
+    val thumbHeight = scrollbarThumbHeight(
+        trackHeight = trackHeight,
+        maxScroll = scrollState.maxValue,
+        minimumThumbHeight = minimumThumbHeight
+    )
+    val thumbOffset = scrollbarThumbOffset(
+        scrollValue = scrollState.value,
+        maxScroll = scrollState.maxValue,
+        trackHeight = trackHeight,
+        thumbHeight = thumbHeight
+    )
+
+    Box(
+        modifier = modifier
+            .width(20.dp)
+            .onSizeChanged { trackHeight = it.height.toFloat() }
+    ) {
+        if (scrollState.maxValue > 0 && thumbHeight > 0f) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(x = 0, y = thumbOffset.roundToInt()) }
+                    .fillMaxWidth()
+                    .height(with(density) { thumbHeight.toDp() })
+                    .pointerInput(scrollState.maxValue, trackHeight, thumbHeight) {
+                        detectVerticalDragGestures { _, dragAmount ->
+                            scrollState.dispatchRawDelta(
+                                scrollbarScrollDelta(
+                                    dragDelta = dragAmount,
+                                    maxScroll = scrollState.maxValue,
+                                    trackHeight = trackHeight,
+                                    thumbHeight = thumbHeight
+                                )
+                            )
+                        }
+                    }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 2.dp)
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .background(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(2.dp)
+                        )
+                )
+            }
+        }
     }
 }
 

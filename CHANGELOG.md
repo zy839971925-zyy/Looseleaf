@@ -1,5 +1,40 @@
 # Looseleaf Changelog
 
+## v1.0.3-beta — 2026-07-20
+
+### 连续堆叠卡片浏览器
+
+#### 核心变更
+- **移除 `HorizontalPager`**：替换为 `LazyRow` + `rememberSnapFlingBehavior(SnapPosition.Center)` 实现真正的 **iOS App Switcher 风格连续滚动**
+- **新建 `StackedPageBrowser.kt`**：封装所有卡片堆叠逻辑，与 `NotebookScreen` 通过回调解耦
+- **连续距离驱动变换**：`scale`、`alpha`、`translationX`、`rotationZ`、`zIndex` 全部随卡片到视口中心的距离连续插值计算，无每卡 `Animatable` 对象
+- **松手居中吸附**：`SnapFlingBehavior` 自然吸附最近卡片到中心，滑块拖动结束后通过 `animateScrollToItem()` 跳跃
+- **~3 卡密度**：`BoxWithConstraints` 自适应计算卡宽 = 视口 72%，首尾 padding 形成重叠
+- **稳定选中身份**：按 `Page.id` 维持选中项，重命名/刷新/导入/重排后不丢焦点；删除后回退到后继或前驱
+- **Reduced Motion**：支持无障碍偏好，压制装饰性旋转
+- **所有原功能保留**：点击编辑、长按菜单、重命名/删除/移动/滑块/指示器不变
+
+#### 构建产物
+| 项目 | 值 |
+|------|-----|
+| Debug APK | `Looseleaf-v1.0.3-beta-debug.apk` (93 MB) |
+| SHA-256 | `552f73821be00086bbcfd9cda08a5147ce088b199dc2adfc680cb54b70e5c7fc` |
+| Signer | Android Debug (SHA-256: `de25101d...`) |
+| 签名方案 | APK Signature Scheme v2 |
+| zipalign | 4-byte 对齐通过 |
+| ZIP 完整性 | 无错误 |
+| assembleDebug | BUILD SUCCESSFUL (8m 35s) |
+| 新增单元测试 | 13/13 通过（9 几何 + 4 滚动条数学） |
+| compileDebugKotlin | 0 错误，仅遗留 deprecated icon 警告 |
+
+#### 修复
+- `EditorScreen.kt`：移除桌面专有 `VerticalScrollbar` API，实现自定义 `AndroidVerticalScrollbar` composable
+- `HomeScreen.kt`：补充 `items` 导入
+- `SettingsScreen.kt`：补充 `size` 导入
+- 测试夹具修复：`InMemoryPageDao` 实现 `swapSortOrder`/`moveToNotebook`；`ImportViewModelTest` 补全 `settingRepository` 参数；`SettingsViewModelTest` 移除重复导入
+
+---
+
 ## v1.0.2-beta — 2026-07-19
 
 ### PRD Beta 全量实现

@@ -29,6 +29,7 @@
 | 1.0.0 | 1 | 初始正式版：数据访问、导入拆分、AI集成、搜索、导出、备份 |
 | 1.0.1 | 2 | 启动修复与导航 Bug 确认 |
 | 1.0.2-beta | 4 | 完整 PRD Beta 迭代（见 §1.3） |
+| 1.0.3-beta | 5 | 连续堆叠卡片浏览器（见 §1.4） |
 
 ### 1.3 v1.0.2-beta 新增内容
 
@@ -43,6 +44,16 @@
 - 页面重命名、删除、标题中显示页码
 - 启动修复：异步状态机、SplashScreen 合规、Widget goAsync、自适应图标修复
 - 外部签名驱动的 Release 流水线
+
+### 1.4 v1.0.3-beta 新增内容
+
+- **连续堆叠卡片浏览器**：`LazyRow` + `SnapFlingBehavior(SnapPosition.Center)` 替换 `HorizontalPager`
+- 连续距离驱动变换（scale/alpha/translationX/rotationZ/zIndex），~3 卡同屏
+- 松手居中吸附 + 滑块拖动跳转
+- `StackedPageBrowser.kt` 独立模块，与 `NotebookScreen` 回调解耦
+- 按 `Page.id` 稳定选中身份，重排/刷新/删除后不丢焦点
+- Reduced Motion 无障碍适配
+- 编译/测试夹具修复：`FontWeight` 导入、`InMemoryPageDao` 补充 `swapSortOrder`/`moveToNotebook`、`ImportViewModelTest` 补全参数、`SettingsViewModelTest` 去重导入
 
 ---
 

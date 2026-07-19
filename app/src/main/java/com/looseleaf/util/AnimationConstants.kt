@@ -19,6 +19,9 @@ object AnimationConstants {
     const val CARD_STACK_TRANSLATION_X = 32f     // kept for backward compatibility
     const val CARD_STACK_ROTATION = 3f
     const val CARD_STACK_ALPHA_STEP = 0.15f
+    const val CARD_STACK_WIDTH_FRACTION = 0.72f
+    const val CARD_STACK_ITEM_SPACING_DP = 12f
+    const val CARD_STACK_MAX_DISTANCE = 2f
 
     // iOS spring curves
     const val SPRING_STIFFNESS = 300f

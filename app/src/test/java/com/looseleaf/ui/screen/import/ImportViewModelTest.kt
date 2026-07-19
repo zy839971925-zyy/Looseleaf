@@ -1,11 +1,14 @@
 package com.looseleaf.ui.screen.import
 
+import com.looseleaf.data.dao.SettingDao
+import com.looseleaf.data.entity.SettingEntity
 import com.looseleaf.data.repository.InMemoryContentStorage
 import com.looseleaf.data.repository.InMemoryNotebookDao
 import com.looseleaf.data.repository.InMemoryPageDao
 import com.looseleaf.data.repository.InMemoryTagDao
 import com.looseleaf.data.repository.NotebookRepository
 import com.looseleaf.data.repository.PageRepository
+import com.looseleaf.data.repository.SettingRepository
 import com.looseleaf.domain.model.SplitMode
 import com.looseleaf.domain.service.ContentImportEngine
 import com.looseleaf.domain.service.ImportChunk
@@ -55,7 +58,9 @@ class ImportViewModelTest {
         viewModel = ImportViewModel(
             pageRepository = pageRepository,
             notebookRepository = notebookRepository,
-            importEngine = importer
+            importEngine = importer,
+            settingRepository = SettingRepository(InMemorySettingDao()),
+            aiService = com.looseleaf.domain.service.DeepSeekAiService()
         )
         viewModel.initialize(notebookId = notebookId, notebookName = "Projects")
         // Brief success case expects two pages from blank-line-separated paragraphs.
@@ -156,6 +161,27 @@ class ImportViewModelTest {
                 useChineseChapterPattern = useChineseChapterPattern,
                 deduplicate = deduplicate
             )
+        }
+    }
+
+    private class InMemorySettingDao : SettingDao {
+        private val settings = mutableMapOf<String, SettingEntity>()
+
+        override suspend fun getSetting(key: String): SettingEntity? = settings[key]
+
+        override suspend fun getAllSettings(): List<SettingEntity> =
+            settings.values.toList()
+
+        override suspend fun upsertSetting(setting: SettingEntity) {
+            settings[setting.key] = setting
+        }
+
+        override suspend fun deleteSetting(key: String) {
+            settings.remove(key)
+        }
+
+        override suspend fun clearAllSettings() {
+            settings.clear()
         }
     }
 }

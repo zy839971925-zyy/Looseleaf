@@ -1,9 +1,27 @@
 # Looseleaf Release Verification Checklist
 
-> Last updated: 2026-07-19
-> Scope: v1.0.2-beta feature complete check
+> Last updated: 2026-07-20
+> Scope: v1.0.3-beta continuous card stack
 
-## Claude Design Theme
+## Continuous Card Stack (v1.0.3)
+
+| Gate | Location | Status |
+|---|---|---|
+| LazyRow + SnapFlingBehavior(SnapPosition.Center) | `StackedPageBrowser.kt` | PASS |
+| Continuous distance-driven transforms | `stackedCardTransform()` | PASS |
+| ~3 card density (72% viewport, padding) | `StackedPageBrowser.kt` | PASS |
+| zIndex stack ordering (center highest) | `StackedPageBrowser.kt` | PASS |
+| Stable page ID selection across reorder/refresh/delete | `resolveStackedPageSelection()` | PASS |
+| Bottom slider with drag-then-snap | `StackedPageBrowser.kt` | PASS |
+| Page indicator (N/M) | `StackedPageBrowser.kt` | PASS |
+| Click → editor, long-press → menu | `PageCard` | PASS |
+| Overflow menu (rename/delete/move/reorder) | `PageCard` | PASS |
+| Reduced Motion (no decorative rotationZ) | `StackedPageBrowser.kt` | PASS |
+| Delete → successor fallback (predecessor at end) | `resolveStackedPageSelection()` | PASS |
+| APK signed (debug) + zipalign verified | build output | PASS |
+| Unit tests pass (13/13) | `StackedPageBrowserGeometryTest` + `EditorScrollbarMathTest` | PASS |
+
+## Claude Design Theme (v1.0.2)
 
 | Token | Light | Dark | Status |
 |---|---|---|---|

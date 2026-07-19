@@ -5,8 +5,6 @@ import com.looseleaf.data.entity.SettingEntity
 import com.looseleaf.data.repository.SettingRepository
 import com.looseleaf.domain.model.AiAction
 import com.looseleaf.domain.model.AiConfig
-import com.looseleaf.domain.model.AiAction
-import com.looseleaf.domain.model.AiConfig
 import com.looseleaf.domain.model.DarkMode
 import com.looseleaf.domain.service.AiService
 import com.looseleaf.domain.service.ChatMessage

@@ -4,7 +4,7 @@
 [![API](https://img.shields.io/badge/API-33%2B-brightgreen.svg)](https://developer.android.com/about/versions/teen)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.20-purple.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Compose-BOM_2024.09-ff69b4)](https://developer.android.com/jetpack/compose)
-[![Release](https://img.shields.io/badge/Release-v1.0.2--beta-orange)](https://github.com/zy839971925-zyy/Looseleaf/releases)
+[![Release](https://img.shields.io/badge/Release-v1.0.3--beta-orange)](https://github.com/zy839971925-zyy/Looseleaf/releases)
 
 > **Looseleaf** 是一款轻量化、本地优先的安卓活页本形态笔记/知识库应用。  
 > 灵感来源于实体活页本（Loose-leaf binder），用户创建**笔记本（Notebook）**，每个笔记本内含多张**活页纸（Page）**。  
@@ -45,14 +45,15 @@
 | 网格布局 | LazyVerticalGrid 2 列卡片排列 |
 | 翻页计数 | 每张封面右下角显示页数 |
 
-### 📄 iOS 卡片堆叠（Notebook 内页）
+### 📄 iOS 连续堆叠卡片（Notebook 内页） — v1.0.3
 | 功能 | 说明 |
 |------|------|
-| 横向滑动 | HorizontalPager，左右滑动切换页面 |
-| 卡片变换 | 非当前页缩放 0.94× + 旋转 3° + 偏移 X 32dp + 透明度 0.7 |
-| 弹性动画 | Spring (dampingRatio=0.8, stiffness=300) |
-| 底部进度条 | Slider 可拖动跳转任意页面 |
-| 页面信息 | 标题 + "页码/总数" 显示 + 前 150 字预览 |
+| 连续滚动 | `LazyRow` + `SnapFlingBehavior`，惯性滑动，不再离散翻页 |
+| 三卡同屏 | `BoxWithConstraints` 自适应：卡宽 72% 视口，~3 张卡可见 |
+| 距离驱动变换 | `scale`/`alpha`/`translationX`/`rotationZ`/`zIndex` 连续插值 |
+| 松手吸附 | 自然吸附最近卡片到居中位置 |
+| 底部进度条 | `Slider` 可拖动跳转任意页面 |
+| 页面信息 | 标题 + "页码/总数" 显示 |
 | 长按菜单 | 重命名 / 删除 / 上移 / 下移 / 移动到其他笔记本 |
 
 ### ✍️ 全屏编辑器
@@ -356,9 +357,10 @@ Looseleaf/
 │       │       │       │   └── HomeUiState.kt    # 主页 UI 状态
 │       │       │       │
 │       │       │       ├── 📁 notebook/
-│       │       │       │   ├── NotebookScreen.kt     # HorizontalPager 卡片堆叠
-│       │       │       │   ├── NotebookViewModel.kt  # 页面状态 + 排序/移动
-│       │       │       │   └── NotebookUiState.kt    # 笔记本 UI 状态
+│       │       │       │   ├── NotebookScreen.kt         # 顶部栏 + 对话框 + 连续卡片委托
+│       │       │       │   ├── StackedPageBrowser.kt      # 连续堆叠卡片浏览器
+│       │       │       │   ├── NotebookViewModel.kt       # 页面状态 + 排序/移动
+│       │       │       │   └── NotebookUiState.kt         # 笔记本 UI 状态
 │       │       │       │
 │       │       │       ├── 📁 editor/
 │       │       │       │   ├── EditorScreen.kt       # 全屏编辑 + AI 流式对话框

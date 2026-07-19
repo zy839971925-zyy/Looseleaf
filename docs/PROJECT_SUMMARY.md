@@ -5,7 +5,7 @@
 **Looseleaf** is an Android note-taking app inspired by physical loose-leaf notebooks. Users organise notes into **notebooks** (活页本), each containing multiple **pages** (活页纸). Pages are stored as individual text files on disk, and the app supports importing from PDF, Word, Markdown, TXT, and ZIP archives. A built-in AI knowledge base lets users query their notes via a chat interface backed by an LLM API.
 
 - **Package**: `com.looseleaf`
-- **Current Version**: 1.0.2-beta (`versionCode 4`)
+- **Current Version**: 1.0.3-beta (`versionCode 5`)
 - **Primary language**: Kotlin
 - **UI paradigm**: Jetpack Compose (Material 3)
 - **Design language**: Claude Design inspired (warm orange + off-white)
