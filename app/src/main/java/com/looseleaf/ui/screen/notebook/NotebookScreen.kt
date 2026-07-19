@@ -52,6 +52,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -235,12 +236,16 @@ fun NotebookScreen(
                     }
                 )
             } else if (uiState.pages.isNotEmpty()) {
-                Column(modifier = Modifier.fillMaxSize()) {
+                // Key the pager state by notebook id so it does not
+                // recreate when the pages list identity changes.
+                val notebookKey = uiState.notebook?.id ?: 0
+                key(notebookKey) {
                     val pagerState = rememberPagerState(
                         initialPage = 0,
                         pageCount = { uiState.pages.size }
                     )
 
+                    Column(modifier = Modifier.fillMaxSize()) {
                     HorizontalPager(
                         state = pagerState,
                         contentPadding = PaddingValues(horizontal = 48.dp),
@@ -488,7 +493,8 @@ fun NotebookScreen(
                             .align(Alignment.CenterHorizontally)
                             .padding(bottom = 8.dp)
                     )
-                }
+                    } // Column
+                } // key(notebookKey)
             }
 
             if (isRunning) {

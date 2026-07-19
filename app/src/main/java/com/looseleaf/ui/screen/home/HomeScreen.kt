@@ -1,5 +1,9 @@
 package com.looseleaf.ui.screen.home
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -27,8 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.NoteAlt
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,14 +44,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +70,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.looseleaf.R
 import com.looseleaf.domain.model.Notebook
@@ -96,6 +101,7 @@ private val CoverColorPresets = listOf(
 /**
  * Home surface: recent pages + adaptive notebook grid with visible overflow actions.
  * Feedback is shown via the shared [snackbarHostState] owned by the root scaffold.
+ * The bottom navigation bar is handled exclusively by [com.looseleaf.ui.component.LooseleafScaffold].
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -113,6 +119,7 @@ fun HomeScreen(
     onImportContent: () -> Unit,
     onOpenPage: (Page) -> Unit,
     onChangeCoverColor: (Notebook, Int) -> Unit,
+    onChangeCoverImage: (Notebook, String?) -> Unit,
     onPinToTop: (Notebook) -> Unit = {},
     onNavigateToSearch: () -> Unit,
     onNavigateToSettings: () -> Unit,
@@ -125,6 +132,22 @@ fun HomeScreen(
     var renameTarget by remember { mutableStateOf<Notebook?>(null) }
     var renameText by remember { mutableStateOf("") }
     var coverColorTarget by remember { mutableStateOf<Notebook?>(null) }
+    var coverImageTarget by remember { mutableStateOf<Notebook?>(null) }
+    val coverImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val target = coverImageTarget
+        if (target != null && uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            onChangeCoverImage(target, uri.toString())
+        }
+        coverImageTarget = null
+    }
 
     // Surface operation feedback through the shared snackbar host.
     LaunchedEffect(uiState.operation) {
@@ -141,10 +164,14 @@ fun HomeScreen(
         }
     }
 
+    val topAppBarState = rememberTopAppBarState()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(state = topAppBarState)
+
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -178,28 +205,8 @@ fun HomeScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             )
-        },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    IconButton(onClick = onNavigateToSearch) {
-                        Icon(
-                            Icons.Outlined.Search,
-                            contentDescription = stringResource(R.string.nav_search)
-                        )
-                    }
-                    IconButton(onClick = onNavigateToSettings) {
-                        Icon(
-                            Icons.Outlined.Settings,
-                            contentDescription = stringResource(R.string.nav_settings)
-                        )
-                    }
-                }
-            }
         }
+        // NO bottomBar — LooseleafScaffold is the sole owner of the root NavigationBar.
     ) { padding ->
         val isRunning = uiState.operation is OperationState.Running
         Box(
@@ -217,14 +224,14 @@ fun HomeScreen(
                     contentPadding = PaddingValues(
                         start = LooseleafTokens.contentSpacing,
                         end = LooseleafTokens.contentSpacing,
-                        top = LooseleafTokens.compactSpacing,
+                        top = 0.dp,
                         bottom = 88.dp
                     ),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     if (uiState.recentPages.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            RecentPagesSection(
+                            CompactRecentPagesRow(
                                 pages = uiState.recentPages,
                                 onOpenPage = onOpenPage
                             )
@@ -252,6 +259,7 @@ fun HomeScreen(
                             NotebookCoverCard(
                                 name = notebook.name,
                                 coverColor = notebook.coverColor,
+                                coverImageUri = notebook.coverImageUri,
                                 pageCount = notebook.pageCount,
                                 onOpen = { onOpenNotebook(notebook) },
                                 onMore = { overflowNotebook = notebook },
@@ -274,6 +282,14 @@ fun HomeScreen(
                                     onClick = {
                                         overflowNotebook = null
                                         coverColorTarget = notebook
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_custom_cover_image)) },
+                                    onClick = {
+                                        overflowNotebook = null
+                                        coverImageTarget = notebook
+                                        coverImageLauncher.launch(arrayOf("image/*"))
                                     }
                                 )
                                 DropdownMenuItem(
@@ -491,8 +507,11 @@ fun HomeScreen(
     }
 }
 
+/**
+ * Compact horizontal row of recent pages so many notebooks can fit on screen.
+ */
 @Composable
-private fun RecentPagesSection(
+private fun CompactRecentPagesRow(
     pages: List<Page>,
     onOpenPage: (Page) -> Unit
 ) {
@@ -503,24 +522,33 @@ private fun RecentPagesSection(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(vertical = LooseleafTokens.compactSpacing)
         )
-        pages.forEach { page ->
-            ListItem(
-                headlineContent = {
-                    Text(
-                        text = page.title.ifBlank { stringResource(R.string.page_untitled) },
-                        maxLines = 1
-                    )
-                },
-                supportingContent = {
-                    Text(
-                        text = stringResource(R.string.page_words, page.wordCount),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenPage(page) }
-            )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 2.dp)
+        ) {
+            items(pages, key = { it.id }) { page ->
+                Box(
+                    modifier = Modifier
+                        .width(180.dp)
+                        .clickable { onOpenPage(page) }
+                        .padding(8.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = page.title.ifBlank { stringResource(R.string.page_untitled) },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.page_words, page.wordCount),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
         Spacer(modifier = Modifier.height(LooseleafTokens.compactSpacing))
     }

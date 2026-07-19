@@ -26,6 +26,7 @@
             android:name=".ui.screen.home.HomeActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:screenOrientation="portrait"
             android:theme="@style/Theme.Looseleaf.Splash"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

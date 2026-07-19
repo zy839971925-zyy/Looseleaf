@@ -18,9 +18,10 @@ class LocalVectorStore {
         val content: String
     )
 
-    private val entries = mutableMapOf<Long, VectorEntry>()
-    private val idfScores = mutableMapOf<String, Double>()
-    private val vocabulary = mutableSetOf<String>()
+    private val entries = linkedMapOf<Long, VectorEntry>()
+    private val documentTokens = mutableMapOf<Long, List<String>>()
+    private val documentFrequency = mutableMapOf<String, Int>()
+    private val vocabulary = linkedSetOf<String>()
 
     /**
      * 简单的中文分词器（基于字符二元组 + 标点分割）
@@ -45,52 +46,59 @@ class LocalVectorStore {
     }
 
     /**
-     * 计算词频向量
-     */
-    private fun termFrequency(tokens: List<String>, vocabSize: Int): FloatArray {
-        val tf = FloatArray(vocabSize) { 0f }
-        tokens.forEach { token ->
-            val idx = vocabulary.indexOf(token)
-            if (idx >= 0) tf[idx] += 1f
-        }
-        // 归一化
-        val magnitude = tf.map { it * it }.fold(0f) { acc, v -> acc + v }
-        val norm = sqrt(magnitude.toDouble()).toFloat()
-        if (norm > 0) tf.forEachIndexed { i, _ -> tf[i] /= norm }
-        return tf
-    }
-
-    /**
-     * 添加页面到向量索引
+     * Adds or replaces a page and rebuilds the compact in-memory index.
+     * Rebuilding keeps every vector at the same vocabulary dimension after a new
+     * page introduces terms; otherwise cosine search silently ignores new terms.
      */
     fun addPage(page: PageEntity, content: String) {
         val tokens = tokenize("${page.title} $content")
-
-        // 扩展词汇表
-        val initialSize = vocabulary.size
-        tokens.forEach { vocabulary.add(it) }
-        val vocabSize = vocabulary.size
-
-        // 更新 IDF
-        tokens.distinct().forEach { term ->
-            val count = tokens.count { it == term }
-            idfScores[term] = idfScores.getOrElse(term) { 0.0 } +
-                (1.0 + Math.log(entries.size.toDouble() / (1.0 + count)))
-        }
-
-        // 构建 TF-IDF 向量
-        val tf = termFrequency(tokens, maxOf(vocabSize, initialSize + vocabulary.size))
-        val vector = FloatArray(maxOf(vocabSize, initialSize + vocabulary.size)) { idx ->
-            val term = vocabulary.elementAtOrNull(idx) ?: return@FloatArray 0f
-            tf[idx] * idfScores.getOrElse(term) { 0.0f }.toFloat()
-        }
-
+        documentTokens[page.id] = tokens
         entries[page.id] = VectorEntry(
             pageId = page.id,
-            vector = vector,
+            vector = FloatArray(0),
             title = page.title,
             content = content
         )
+        rebuildVectors()
+    }
+
+    private fun rebuildVectors() {
+        vocabulary.clear()
+        documentFrequency.clear()
+        documentTokens.values.forEach { tokens ->
+            vocabulary.addAll(tokens)
+            tokens.distinct().forEach { term ->
+                documentFrequency[term] = (documentFrequency[term] ?: 0) + 1
+            }
+        }
+
+        val vocabularyList = vocabulary.toList()
+        val documentCount = documentTokens.size.coerceAtLeast(1)
+        entries.replaceAll { pageId, entry ->
+            val tokens = documentTokens[pageId].orEmpty()
+            VectorEntry(
+                pageId = entry.pageId,
+                vector = tfIdfVector(tokens, vocabularyList, documentCount),
+                title = entry.title,
+                content = entry.content
+            )
+        }
+    }
+
+    private fun tfIdfVector(
+        tokens: List<String>,
+        vocabularyList: List<String>,
+        documentCount: Int
+    ): FloatArray {
+        val counts = tokens.groupingBy { it }.eachCount()
+        val magnitude = counts.values.sum().coerceAtLeast(1).toFloat()
+        return FloatArray(vocabularyList.size) { index ->
+            val term = vocabularyList[index]
+            val tf = (counts[term] ?: 0).toFloat() / magnitude
+            val df = documentFrequency[term] ?: 0
+            val idf = kotlin.math.ln((documentCount + 1.0) / (df + 1.0)) + 1.0
+            (tf * idf).toFloat()
+        }
     }
 
     /**
@@ -117,12 +125,12 @@ class LocalVectorStore {
         if (entries.isEmpty()) return emptyList()
 
         val queryTokens = tokenize(query)
-        val vocabSize = vocabulary.size
-        val queryTf = termFrequency(queryTokens, vocabSize)
-        val queryVector = FloatArray(vocabSize) { idx ->
-            val term = vocabulary.elementAtOrNull(idx) ?: return@FloatArray 0f
-            queryTf[idx] * idfScores.getOrElse(term) { 0.0f }.toFloat()
-        }
+        val vocabularyList = vocabulary.toList()
+        val queryVector = tfIdfVector(
+            tokens = queryTokens,
+            vocabularyList = vocabularyList,
+            documentCount = documentTokens.size.coerceAtLeast(1)
+        )
 
         return entries.values
             .map { entry ->
@@ -135,11 +143,10 @@ class LocalVectorStore {
             .map { (entry, _) -> entry }
     }
 
-    /**
-     * 移除页面
-     */
     fun removePage(pageId: Long) {
         entries.remove(pageId)
+        documentTokens.remove(pageId)
+        rebuildVectors()
     }
 
     /**
@@ -147,7 +154,8 @@ class LocalVectorStore {
      */
     fun clear() {
         entries.clear()
-        idfScores.clear()
+        documentTokens.clear()
+        documentFrequency.clear()
         vocabulary.clear()
     }
 

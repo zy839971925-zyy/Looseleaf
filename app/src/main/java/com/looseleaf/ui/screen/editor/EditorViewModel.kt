@@ -261,6 +261,7 @@ class EditorViewModel(
                     messages = messages,
                     onChunk = { chunk ->
                         _aiStreamContent.value += chunk
+                        _uiState.update { it.copy(aiStreamContent = _aiStreamContent.value) }
                     },
                     model = model
                 )

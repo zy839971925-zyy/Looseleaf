@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -25,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -148,7 +151,14 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     AiModelDropdown(
                         selected = uiState.aiModel,
+                        availableModels = uiState.availableAiModels,
                         onChanged = viewModel::setAiModel
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AiConnectivityRow(
+                        status = uiState.aiConnectivityStatus,
+                        errorText = uiState.aiConnectivityError,
+                        onTest = viewModel::testAiConnectivity
                     )
                 }
             }
@@ -240,13 +250,14 @@ private fun ThemeModeDropdown(
 @Composable
 private fun AiModelDropdown(
     selected: String,
+    availableModels: List<String>,
     onChanged: (String) -> Unit
 ) {
     val modelLabels = mapOf(
         "deepseek-v4-flash" to stringResource(R.string.ai_model_deepseek_v4_flash),
         "deepseek-v4-pro" to stringResource(R.string.ai_model_deepseek_v4_pro)
     )
-    val models = AiSettingsDefaults.MODELS
+    val displayModels = if (availableModels.isNotEmpty()) availableModels else AiSettingsDefaults.MODELS
     val selectedLabel = modelLabels[selected] ?: selected
     var expanded by remember { mutableStateOf(false) }
 
@@ -273,7 +284,7 @@ private fun AiModelDropdown(
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {
-                models.forEach { model ->
+                displayModels.forEach { model ->
                     DropdownMenuItem(
                         text = { Text(modelLabels[model] ?: model) },
                         onClick = {
@@ -343,5 +354,57 @@ private fun SettingInfo(label: String, value: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary
         )
+    }
+}
+
+@Composable
+private fun AiConnectivityRow(
+    status: AiConnectivityStatus,
+    errorText: String?,
+    onTest: () -> Unit
+) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Button(
+            onClick = onTest,
+            enabled = status != AiConnectivityStatus.TESTING
+        ) {
+            if (status == AiConnectivityStatus.TESTING) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(ctx.getString(R.string.settings_ai_test_connectivity))
+        }
+        when (status) {
+            AiConnectivityStatus.SUCCESS -> Text(
+                ctx.getString(R.string.settings_ai_connectivity_success),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall
+            )
+            AiConnectivityStatus.ERROR -> Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    ctx.getString(R.string.settings_ai_connectivity_error),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (!errorText.isNullOrBlank()) {
+                    Text(
+                        errorText,
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2
+                    )
+                }
+            }
+            else -> { /* IDLE or TESTING — no extra text */ }
+        }
     }
 }

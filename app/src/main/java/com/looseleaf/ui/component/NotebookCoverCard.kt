@@ -2,6 +2,8 @@ package com.looseleaf.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +50,7 @@ private val PaperCream = Color(0xFFFFFDF8)
 fun NotebookCoverCard(
     name: String,
     coverColor: Int,
+    coverImageUri: String? = null,
     pageCount: Int,
     onOpen: () -> Unit,
     onMore: () -> Unit,
@@ -125,7 +128,19 @@ fun NotebookCoverCard(
                     .fillMaxHeight()
                     .background(coverBodyColor)
             ) {
-                if (bodyUsesPaper) {
+                if (coverImageUri != null) {
+                    AsyncImage(
+                        model = coverImageUri,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.42f))
+                    )
+                } else if (bodyUsesPaper) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()

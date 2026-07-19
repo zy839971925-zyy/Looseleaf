@@ -169,7 +169,7 @@ class ImportViewModel(
     /**
      * Create a temporary notebook when the caller arrived without a target (e.g. share intent).
      */
-    suspend fun createTempNotebook(name: String = "共享导入"): Long {
+    suspend fun createTempNotebook(name: String): Long {
         val id = notebookRepository.insertNotebook(name)
         _uiState.update { it.copy(notebookId = id, notebookName = name) }
         return id

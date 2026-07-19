@@ -75,7 +75,12 @@ fun AiChatScreen(
             )
         },
         bottomBar = {
-            Surface(shadowElevation = 4.dp) {
+            Surface(
+                modifier = Modifier
+                    .imePadding()
+                    .navigationBarsPadding(),
+                shadowElevation = 4.dp
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -112,7 +117,7 @@ fun AiChatScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(vertical = 16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (messages.isEmpty()) {

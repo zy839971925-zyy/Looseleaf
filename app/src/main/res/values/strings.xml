@@ -33,6 +33,7 @@
     <string name="home_rename_failed">重命名失败</string>
     <string name="home_operation_success">操作完成</string>
     <string name="home_change_cover_color">更换封面颜色</string>
+    <string name="home_custom_cover_image">自定义封面图片</string>
     <string name="home_cover_color_title">选择封面颜色</string>
     <string name="home_pin_to_top">置顶</string>
 
@@ -86,6 +87,9 @@
     <string name="editor_export_txt">导出为 TXT</string>
     <string name="editor_export_success">导出成功</string>
     <string name="editor_export_failed">导出失败</string>
+    <string name="editor_insert_image">插入图片</string>
+    <string name="editor_image_preview">图片预览</string>
+    <string name="editor_scrollbar">编辑器滚动条</string>
 
     <!-- Import Screen -->
     <string name="import_title">导入内容</string>
@@ -129,6 +133,7 @@
     <string name="import_success_open_notebook">打开活页本</string>
 
     <!-- Search Screen -->
+    <string name="search_history_title">最近搜索</string>
     <string name="search_placeholder">搜索活页本、活页纸、标签...</string>
     <string name="search_empty">输入至少 2 个字符开始搜索</string>
     <string name="search_not_found">未找到匹配「%s」的结果</string>
@@ -144,6 +149,9 @@
     <string name="settings_ai_base_url">Base URL</string>
     <string name="settings_ai_base_url_placeholder">https://api.deepseek.com/v1</string>
     <string name="settings_ai_model">模型选择</string>
+    <string name="settings_ai_test_connectivity">测试连接</string>
+    <string name="settings_ai_connectivity_success">连接成功</string>
+    <string name="settings_ai_connectivity_error">连接失败</string>
     <string name="ai_model_deepseek_v4_flash">DeepSeek V4 Flash (快速)</string>
     <string name="ai_model_deepseek_v4_pro">DeepSeek V4 Pro (深度)</string>
     <string name="settings_ai_save">保存 AI 配置</string>

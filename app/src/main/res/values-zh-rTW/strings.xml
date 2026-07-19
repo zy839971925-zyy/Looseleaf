@@ -32,6 +32,7 @@
     <string name="home_delete_failed">刪除失敗</string>
     <string name="home_rename_failed">重新命名失敗</string>
     <string name="home_operation_success">操作完成</string>
+    <string name="home_custom_cover_image">自訂封面圖片</string>
 
     <!-- Notebook Screen -->
     <string name="notebook_no_pages">尚無活頁紙</string>
@@ -72,6 +73,9 @@
     <string name="editor_ai_failed">AI 操作失敗</string>
     <string name="editor_ai_apply">應用</string>
     <string name="editor_ai_stop">停止</string>
+    <string name="editor_insert_image">插入圖片</string>
+    <string name="editor_image_preview">圖片預覽</string>
+    <string name="editor_scrollbar">編輯器捲軸</string>
 
     <!-- Import Screen -->
     <string name="import_title">匯入內容</string>
@@ -114,6 +118,7 @@
     <string name="import_success_open_notebook">開啟活頁本</string>
 
     <!-- Search Screen -->
+    <string name="search_history_title">最近搜尋</string>
     <string name="search_placeholder">搜尋活頁本、活頁紙、標籤...</string>
     <string name="search_empty">輸入至少 2 個字元開始搜尋</string>
     <string name="search_not_found">未找到符合「%s」的結果</string>

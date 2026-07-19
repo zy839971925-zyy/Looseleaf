@@ -4,16 +4,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Card
@@ -41,6 +45,7 @@ import com.looseleaf.data.repository.PageSearchResult
  * Notebook-scoped search shows a top-bar back affordance via [onNavigateBack].
  * Root/global search relies on bottom navigation and omits a redundant back icon.
  * Result rows open [com.looseleaf.ui.navigation.Route.Editor] through [onNavigateToEditor].
+ * Idle state shows a top-aligned guidance text with a horizontal list of recent search queries.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,11 +101,14 @@ fun SearchScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
         ) {
             when (val status = uiState.status) {
                 SearchStatus.Idle -> {
-                    GuidanceText(stringResource(R.string.search_empty))
+                    IdleContent(
+                        recentQueries = uiState.recentQueries,
+                        guidanceText = stringResource(R.string.search_empty),
+                        onQueryClick = onQueryChanged
+                    )
                 }
                 SearchStatus.MinimumQueryLength -> {
                     GuidanceText(stringResource(R.string.search_empty))
@@ -135,12 +143,63 @@ fun SearchScreen(
 }
 
 @Composable
+private fun IdleContent(
+    recentQueries: List<String>,
+    guidanceText: String,
+    onQueryClick: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        GuidanceText(guidanceText)
+        if (recentQueries.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.search_history_title),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                items(recentQueries) { query ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onQueryClick(query) }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = query,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun GuidanceText(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-        modifier = Modifier.padding(16.dp)
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
     )
 }
 

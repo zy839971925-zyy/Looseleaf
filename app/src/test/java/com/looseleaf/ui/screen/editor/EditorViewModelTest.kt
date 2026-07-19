@@ -179,9 +179,20 @@ class EditorViewModelTest {
         assertEquals("Note body\ncontinued", pageRepository.readContent(pageId))
     }
 
-    /**
-     * FileStorageManager double that can fail the next writeContent call on demand.
-     */
+    @Test
+    fun `streaming ai action publishes chunks through editor ui state`() = runTest(dispatcher) {
+        advanceUntilIdle()
+        settingDao.upsertSetting(SettingEntity(SettingsViewModel.KEY_AI_API_KEY, "sk-test"))
+        fakeAi.streamChunks = listOf("Polished ", "body")
+
+        viewModel.performAiActionStreaming(AiAction.POLISH)
+        advanceUntilIdle()
+
+        assertEquals("Polished body", viewModel.uiState.value.aiStreamContent)
+        assertFalse(viewModel.uiState.value.isAiLoading)
+    }
+
+    /** FileStorageManager double that can fail the next writeContent call on demand. */
     private class FailNextWriteFileStorage(
         directory: File
     ) : FileStorageManager(object : ContextWrapper(null) {
@@ -200,12 +211,25 @@ class EditorViewModelTest {
 
     private class FakeAiService : AiService {
         var actionResult: String = "ai-result"
+        var streamChunks: List<String> = emptyList()
 
         override suspend fun chat(
             config: AiConfig,
             messages: List<ChatMessage>,
             model: String
         ): String = actionResult
+
+        override suspend fun chatStream(
+            config: AiConfig,
+            messages: List<ChatMessage>,
+            onChunk: (String) -> Unit,
+            model: String
+        ): String {
+            streamChunks.forEach(onChunk)
+            return streamChunks.joinToString("")
+        }
+
+        override suspend fun listModels(config: AiConfig): List<String> = emptyList()
 
         override suspend fun embed(
             config: AiConfig,

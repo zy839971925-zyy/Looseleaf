@@ -200,6 +200,9 @@ fun MainNavGraph(
                 onChangeCoverColor = { notebook, color ->
                     homeVm.changeCoverColor(notebook.id, color)
                 },
+                onChangeCoverImage = { notebook, uri ->
+                    homeVm.setCoverImage(notebook.id, uri)
+                },
                 onPinToTop = { notebook -> homeVm.pinToTop(notebook) },
                 onNavigateToSearch = {
                     navController.navigate(Route.Search.createRoute("global"))
@@ -349,6 +352,7 @@ fun MainNavGraph(
                 sharedText = sharedText,
                 onNavigateBack = { navController.popBackStack() },
                 onImportComplete = { summary ->
+                    importVm.autoNamePages(summary.notebookId) { _, _ -> }
                     android.widget.Toast.makeText(
                         toastContext,
                         context.getString(R.string.nav_import_success, summary.importedCount),

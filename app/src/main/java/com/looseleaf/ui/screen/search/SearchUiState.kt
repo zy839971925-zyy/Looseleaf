@@ -9,6 +9,8 @@ data class SearchUiState(
     val query: String = "",
     val status: SearchStatus = SearchStatus.Idle,
     val results: List<PageSearchResult> = emptyList(),
+    /** Most-recent-first queries persisted across app launches. */
+    val recentQueries: List<String> = emptyList(),
     /** notebookId → display name cache for result rows. */
     val notebookNames: Map<Long, String> = emptyMap()
 )

@@ -32,6 +32,7 @@ class SearchViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private lateinit var content: InMemoryContentStorage
     private lateinit var repository: RecordingPageRepository
+    private lateinit var historyStore: FakeSearchHistoryStore
     private lateinit var viewModel: SearchViewModel
 
     @Before
@@ -45,10 +46,12 @@ class SearchViewModelTest {
             fileStorage = content.fileStorage,
             notebookRepository = notebookRepository
         )
+        historyStore = FakeSearchHistoryStore(listOf("previous query"))
         viewModel = SearchViewModel(
             pageRepository = repository,
             notebookRepository = notebookRepository,
-            notebookId = null
+            notebookId = null,
+            searchHistoryStore = historyStore
         )
     }
 
@@ -128,6 +131,32 @@ class SearchViewModelTest {
         assertEquals(SearchStatus.Idle, viewModel.uiState.value.status)
         assertTrue(viewModel.uiState.value.results.isEmpty())
         assertEquals(callsAfterSearch, repository.searchCalls)
+    }
+
+    @Test
+    fun `loads and records recent search queries`() = runTest(dispatcher) {
+        advanceUntilIdle()
+        assertEquals(listOf("previous query"), viewModel.uiState.value.recentQueries)
+
+        viewModel.onQueryChanged("latest query")
+        advanceTimeBy(SearchViewModel.SEARCH_DEBOUNCE_MS)
+        advanceUntilIdle()
+
+        assertEquals("latest query", historyStore.queries.first())
+        assertEquals("latest query", viewModel.uiState.value.recentQueries.first())
+    }
+
+    private class FakeSearchHistoryStore(initialQueries: List<String>) : SearchHistoryStore {
+        var queries = initialQueries
+            private set
+
+        override fun read(): List<String> = queries
+
+        override fun record(query: String): List<String> {
+            queries = (listOf(query) + queries.filterNot { it.equals(query, ignoreCase = true) })
+                .take(10)
+            return queries
+        }
     }
 
     /**

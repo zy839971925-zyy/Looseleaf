@@ -32,6 +32,7 @@
     <string name="home_delete_failed">削除に失敗しました</string>
     <string name="home_rename_failed">名前の変更に失敗しました</string>
     <string name="home_operation_success">完了</string>
+    <string name="home_custom_cover_image">カスタム表紙画像</string>
 
     <!-- Notebook Screen -->
     <string name="notebook_no_pages">ページがありません</string>
@@ -72,6 +73,9 @@
     <string name="editor_ai_failed">AIアクションに失敗しました</string>
     <string name="editor_ai_apply">適用</string>
     <string name="editor_ai_stop">停止</string>
+    <string name="editor_insert_image">画像を挿入</string>
+    <string name="editor_image_preview">画像プレビュー</string>
+    <string name="editor_scrollbar">エディターのスクロールバー</string>
 
     <!-- Import Screen -->
     <string name="import_title">コンテンツをインポート</string>
@@ -114,6 +118,7 @@
     <string name="import_success_open_notebook">ノートブックを開く</string>
 
     <!-- Search Screen -->
+    <string name="search_history_title">最近の検索</string>
     <string name="search_placeholder">ノートブック、ページ、タグを検索...</string>
     <string name="search_empty">少なくとも2文字入力して検索を開始</string>
     <string name="search_not_found">「%s」の結果は見つかりませんでした</string>

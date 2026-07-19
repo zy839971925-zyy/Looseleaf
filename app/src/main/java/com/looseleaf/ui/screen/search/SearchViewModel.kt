@@ -33,12 +33,15 @@ import kotlinx.coroutines.launch
 class SearchViewModel(
     private val pageRepository: PageRepository,
     private val notebookRepository: NotebookRepository,
-    private val notebookId: Long?
+    private val notebookId: Long?,
+    private val searchHistoryStore: SearchHistoryStore? = null
 ) : ViewModel() {
 
     private val queryFlow = MutableStateFlow("")
 
-    private val _uiState = MutableStateFlow(SearchUiState())
+    private val _uiState = MutableStateFlow(
+        SearchUiState(recentQueries = searchHistoryStore?.read().orEmpty())
+    )
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
     init {
@@ -57,12 +60,14 @@ class SearchViewModel(
                 .flatMapLatest { rawQuery ->
                     val query = rawQuery.trim()
                     val notebookNames = _uiState.value.notebookNames
+                    val recentQueries = _uiState.value.recentQueries
                     when {
                         query.isEmpty() -> flowOf(
                             SearchUiState(
                                 query = rawQuery,
                                 status = SearchStatus.Idle,
                                 results = emptyList(),
+                                recentQueries = recentQueries,
                                 notebookNames = notebookNames
                             )
                         )
@@ -71,15 +76,18 @@ class SearchViewModel(
                                 query = rawQuery,
                                 status = SearchStatus.MinimumQueryLength,
                                 results = emptyList(),
+                                recentQueries = recentQueries,
                                 notebookNames = notebookNames
                             )
                         )
                         else -> flow {
+                            val updatedHistory = searchHistoryStore?.record(query) ?: recentQueries
                             emit(
                                 SearchUiState(
                                     query = rawQuery,
                                     status = SearchStatus.Searching,
                                     results = emptyList(),
+                                    recentQueries = updatedHistory,
                                     notebookNames = notebookNames
                                 )
                             )
@@ -93,6 +101,7 @@ class SearchViewModel(
                                             SearchStatus.Success
                                         },
                                         results = matches,
+                                        recentQueries = updatedHistory,
                                         notebookNames = notebookNames
                                     )
                                 }
@@ -102,6 +111,7 @@ class SearchViewModel(
                                             query = rawQuery,
                                             status = SearchStatus.Failed(R.string.search_failed),
                                             results = emptyList(),
+                                            recentQueries = updatedHistory,
                                             notebookNames = notebookNames
                                         )
                                     )
@@ -118,6 +128,9 @@ class SearchViewModel(
                         } else {
                             pipelineState.copy(
                                 query = current.query,
+                                recentQueries = pipelineState.recentQueries.ifEmpty {
+                                    current.recentQueries
+                                },
                                 notebookNames = current.notebookNames.ifEmpty {
                                     pipelineState.notebookNames
                                 }
@@ -151,7 +164,10 @@ class SearchViewModel(
     fun clear() {
         queryFlow.value = ""
         _uiState.update {
-            SearchUiState(notebookNames = it.notebookNames)
+            SearchUiState(
+                recentQueries = it.recentQueries,
+                notebookNames = it.notebookNames
+            )
         }
     }
 
@@ -174,7 +190,12 @@ class SearchViewModel(
                 LooseleafApp.getFileStorage(),
                 notebookRepo
             )
-            return SearchViewModel(pageRepo, notebookRepo, notebookId) as T
+            return SearchViewModel(
+                pageRepository = pageRepo,
+                notebookRepository = notebookRepo,
+                notebookId = notebookId,
+                searchHistoryStore = SharedPreferencesSearchHistoryStore(application)
+            ) as T
         }
     }
 }

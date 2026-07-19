@@ -11,12 +11,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -45,6 +52,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalScrollbar
+import androidx.compose.material3.rememberScrollbarAdapter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +63,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -65,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.looseleaf.R
 import com.looseleaf.domain.model.AiAction
 import com.looseleaf.ui.theme.FontSizePreference
@@ -109,6 +121,27 @@ fun EditorScreen(
     var showStreamDialog by remember { mutableStateOf(false) }
     var currentAiAction by remember { mutableStateOf<AiAction?>(null) }
 
+    // Image insertion
+    val imageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        val markdown = "\n![image]($uri)\n"
+        val sel = textFieldValue.selection.start.coerceIn(0, textFieldValue.text.length)
+        val updated = TextFieldValue(
+            text = StringBuilder(textFieldValue.text).insert(sel, markdown).toString(),
+            selection = TextRange(sel + markdown.length)
+        )
+        textFieldValue = updated
+        onContentChanged(updated.text)
+    }
+
     // Local TextFieldValue preserves selection/cursor while content remains VM-owned.
     var textFieldValue by remember {
         mutableStateOf(
@@ -117,6 +150,14 @@ fun EditorScreen(
                 selection = TextRange(uiState.content.length)
             )
         )
+    }
+
+    // Parse content:// image URIs from markdown for preview strip.
+    val contentRegex = remember { Regex("""!\[.*?]\(content://[^)]+\)""") }
+    val imageUris = remember(textFieldValue.text) {
+        contentRegex.findAll(textFieldValue.text).map { mr ->
+            mr.value.substringAfter("(").substringBefore(")")
+        }.toList()
     }
 
     // Sync VM → field when content changes from outside typing (load / AI / external update).
@@ -284,6 +325,16 @@ fun EditorScreen(
                                     exportLauncher.launch(defaultExportName)
                                 }
                             )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_insert_image)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Image, contentDescription = null)
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    imageLauncher.launch(arrayOf("image/*"))
+                                }
+                            )
                             HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.editor_continue)) },
@@ -331,38 +382,61 @@ fun EditorScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Box(
+        Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            BasicTextField(
-                value = textFieldValue,
-                onValueChange = { next ->
-                    if (!uiState.isAiLoading) {
-                        textFieldValue = next
-                        onContentChanged(next.text)
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(16.dp),
-                textStyle = TextStyle(
-                    fontSize = editorFontSizeSp.sp,
-                    lineHeight = (editorFontSizeSp * 1.75f).sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontFamily = FontFamily.SansSerif
-                ),
-                enabled = uiState.saveState !is SaveState.Loading && !uiState.isAiLoading
-            )
-
-            if (uiState.isAiLoading) {
-                CircularProgressIndicator(
+            // Image preview strip
+            if (imageUris.isNotEmpty()) {
+                ImagePreviewStrip(
+                    imageUris = imageUris,
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(40.dp)
+                        .fillMaxWidth()
+                        .height(76.dp)
                 )
+            }
+
+            // Editor area with scrollbar
+            Box(modifier = Modifier.weight(1f)) {
+                val scrollState = rememberScrollState()
+                val scrollbarAdapter = rememberScrollbarAdapter(scrollState)
+
+                BasicTextField(
+                    value = textFieldValue,
+                    onValueChange = { next ->
+                        if (!uiState.isAiLoading) {
+                            textFieldValue = next
+                            onContentChanged(next.text)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
+                        .verticalScroll(scrollState),
+                    textStyle = TextStyle(
+                        fontSize = editorFontSizeSp.sp,
+                        lineHeight = (editorFontSizeSp * 1.75f).sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontFamily = FontFamily.SansSerif
+                    ),
+                    enabled = uiState.saveState !is SaveState.Loading && !uiState.isAiLoading
+                )
+
+                VerticalScrollbar(
+                    adapter = scrollbarAdapter,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                )
+
+                if (uiState.isAiLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(40.dp)
+                    )
+                }
             }
         }
     }
@@ -430,6 +504,38 @@ fun EditorScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ImagePreviewStrip(
+    imageUris: List<String>,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+    ) {
+        LazyRow(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            itemsIndexed(imageUris, key = { _, u -> u }) { _, uri ->
+                Card(
+                    modifier = Modifier
+                        .size(56.dp),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    AsyncImage(
+                        model = uri,
+                        contentDescription = "image preview",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -32,6 +32,7 @@
     <string name="home_delete_failed">Delete failed</string>
     <string name="home_rename_failed">Rename failed</string>
     <string name="home_operation_success">Done</string>
+    <string name="home_custom_cover_image">Custom cover image</string>
 
     <!-- Notebook Screen -->
     <string name="notebook_no_pages">No pages yet</string>
@@ -79,6 +80,9 @@
     <string name="editor_export_txt">Export as TXT</string>
     <string name="editor_export_success">Export successful</string>
     <string name="editor_export_failed">Export failed</string>
+    <string name="editor_insert_image">Insert image</string>
+    <string name="editor_image_preview">Image preview</string>
+    <string name="editor_scrollbar">Editor scrollbar</string>
 
     <!-- Import Screen -->
     <string name="import_title">Import Content</string>
@@ -122,6 +126,7 @@
     <string name="import_success_open_notebook">Open notebook</string>
 
     <!-- Search Screen -->
+    <string name="search_history_title">Recent searches</string>
     <string name="search_placeholder">Search notebooks, pages, tags...</string>
     <string name="search_empty">Enter at least 2 characters to search</string>
     <string name="search_not_found">No results found for "%s"</string>
@@ -137,6 +142,9 @@
     <string name="settings_ai_base_url">Base URL</string>
     <string name="settings_ai_base_url_placeholder">https://api.deepseek.com/v1</string>
     <string name="settings_ai_model">Model Selection</string>
+    <string name="settings_ai_test_connectivity">Test Connectivity</string>
+    <string name="settings_ai_connectivity_success">Connected</string>
+    <string name="settings_ai_connectivity_error">Connection Failed</string>
     <string name="settings_ai_save">Save AI Configuration</string>
     <string name="settings_appearance_section">Appearance</string>
     <string name="settings_dark_mode">Dark Mode</string>

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.looseleaf.LooseleafApp
+import com.looseleaf.R
 import com.looseleaf.data.database.AppDatabase
 import com.looseleaf.data.repository.PageRepository
 import com.looseleaf.data.repository.SettingRepository
@@ -14,6 +15,7 @@ import com.looseleaf.domain.service.ChatMessage
 import com.looseleaf.domain.service.DeepSeekAiService
 import com.looseleaf.ui.screen.settings.AiSettingsDefaults
 import com.looseleaf.ui.screen.settings.SettingsViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +30,7 @@ class AiChatViewModel(
     private val settingRepository: SettingRepository,
     private val vectorStore: LocalVectorStore,
     private val aiService: AiService,
-    @Suppress("UNUSED_PARAMETER") private val application: LooseleafApp
+    private val application: LooseleafApp
 ) : ViewModel() {
 
     data class UiMessage(
@@ -47,6 +49,8 @@ class AiChatViewModel(
 
     private val _notebookId = MutableStateFlow<Long?>(null)
     val notebookId: StateFlow<Long?> = _notebookId.asStateFlow()
+
+    private var chatJob: Job? = null
 
     fun setNotebookId(id: Long) {
         _notebookId.value = id
@@ -73,7 +77,11 @@ class AiChatViewModel(
         val userId = System.currentTimeMillis()
         _messages.value = _messages.value + UiMessage(userId, query, Role.USER)
 
-        viewModelScope.launch {
+        val assistantId = System.currentTimeMillis() + 1
+        _messages.value = _messages.value + UiMessage(assistantId, "", Role.ASSISTANT)
+
+        chatJob?.cancel()
+        chatJob = viewModelScope.launch {
             _isStreaming.value = true
             try {
                 // Step 1: RAG search using vector store
@@ -94,11 +102,8 @@ class AiChatViewModel(
                     .ifBlank { SettingsViewModel.DEFAULT_AI_MODEL }
 
                 if (apiKey.isBlank()) {
-                    val errorId = System.currentTimeMillis() + 1
-                    _messages.value = _messages.value + UiMessage(
-                        errorId,
-                        "请先在设置中配置 API Key",
-                        Role.ASSISTANT
+                    _messages.value = updateLastAssistant(
+                        application.getString(R.string.editor_ai_config_required)
                     )
                     return@launch
                 }
@@ -116,36 +121,46 @@ class AiChatViewModel(
                     "你是一个知识助手，请基于用户的活页本内容进行回答。"
                 }
 
-                val response = aiService.chat(
+                aiService.chatStream(
                     config = aiConfig,
                     messages = listOf(
                         ChatMessage("system", systemPrompt),
                         ChatMessage("user", query)
                     ),
+                    onChunk = { chunk ->
+                        _messages.value = _messages.value.mapIndexed { i, msg ->
+                            if (i == _messages.value.lastIndex && msg.role == Role.ASSISTANT) {
+                                msg.copy(text = msg.text + chunk)
+                            } else msg
+                        }
+                    },
                     model = model
                 )
 
-                // Step 5: Add assistant response
-                val assistantId = System.currentTimeMillis() + 1
-                _messages.value = _messages.value + UiMessage(
-                    assistantId,
-                    response.ifBlank {
-                        "暂未找到相关内容。请先在活页本中添加内容，然后我可以帮你检索和总结。"
-                    },
-                    Role.ASSISTANT
-                )
+                // If the response ended empty, replace with fallback text
+                val current = _messages.value
+                if (current.lastOrNull()?.text.orEmpty().isBlank()) {
+                    _messages.value = updateLastAssistant(
+                        application.getString(R.string.ai_chat_no_content)
+                    )
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val errorId = System.currentTimeMillis() + 1
-                _messages.value = _messages.value + UiMessage(
-                    errorId,
-                    "抱歉，AI 服务暂时不可用：${e.message}",
-                    Role.ASSISTANT
+                _messages.value = updateLastAssistant(
+                    application.getString(R.string.ai_chat_service_unavailable) + "：${e.message}"
                 )
             } finally {
                 _isStreaming.value = false
             }
+        }
+    }
+
+    private fun updateLastAssistant(text: String): List<UiMessage> {
+        return _messages.value.mapIndexed { i, msg ->
+            if (i == _messages.value.lastIndex && msg.role == Role.ASSISTANT) {
+                msg.copy(text = text)
+            } else msg
         }
     }
 

@@ -5,7 +5,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.looseleaf.data.database.AppDatabase
 import com.looseleaf.data.repository.SettingRepository
+import com.looseleaf.domain.model.AiConfig
 import com.looseleaf.domain.model.DarkMode
+import com.looseleaf.domain.service.AiService
+import com.looseleaf.domain.service.DeepSeekAiService
 import com.looseleaf.ui.theme.DarkModePreference
 import com.looseleaf.ui.theme.FontSizePreference
 import com.looseleaf.ui.theme.ReducedMotionPreference
@@ -14,6 +17,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/**
+ * Visibility of the API connectivity result shown in the settings screen.
+ */
+enum class AiConnectivityStatus { IDLE, TESTING, SUCCESS, ERROR }
 
 /** Shared AI defaults used by settings, editor, and chat. */
 object AiSettingsDefaults {
@@ -32,14 +40,18 @@ data class SettingsUiState(
     val reducedMotion: Boolean = false,
     val aiApiKey: String = "",
     val aiBaseUrl: String = AiSettingsDefaults.BASE_URL,
-    val aiModel: String = AiSettingsDefaults.MODEL
+    val aiModel: String = AiSettingsDefaults.MODEL,
+    val availableAiModels: List<String> = emptyList(),
+    val aiConnectivityStatus: AiConnectivityStatus = AiConnectivityStatus.IDLE,
+    val aiConnectivityError: String? = null
 ) {
     val isAiConfigured: Boolean
         get() = aiApiKey.isNotBlank()
 }
 
 class SettingsViewModel(
-    private val settingRepository: SettingRepository
+    private val settingRepository: SettingRepository,
+    private val aiService: AiService? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -135,6 +147,58 @@ class SettingsViewModel(
         }
     }
 
+    /**
+     * Tests AI API connectivity by calling GET [AiService.listModels].
+     * On success, populates [SettingsUiState.availableAiModels] and auto-selects the
+     * first model in the list when the current model was the hardcoded default.
+     */
+    fun testAiConnectivity() {
+        val svc = aiService ?: return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(aiConnectivityStatus = AiConnectivityStatus.TESTING, aiConnectivityError = null)
+            }
+            try {
+                val config = buildAiConfig()
+                val models = svc.listModels(config)
+                val current = _uiState.value.aiModel
+                val updatedModel = if (current == AiSettingsDefaults.MODEL && models.isNotEmpty()) {
+                    models.first()
+                } else {
+                    current
+                }
+                settingRepository.setString(KEY_AI_MODEL, updatedModel)
+                _uiState.update {
+                    it.copy(
+                        aiConnectivityStatus = AiConnectivityStatus.SUCCESS,
+                        availableAiModels = models,
+                        aiModel = updatedModel
+                    )
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _uiState.update {
+                    it.copy(
+                        aiConnectivityStatus = AiConnectivityStatus.ERROR,
+                        aiConnectivityError = e.message ?: "unknown error"
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearAiConnectivity() {
+        _uiState.update {
+            it.copy(aiConnectivityStatus = AiConnectivityStatus.IDLE, aiConnectivityError = null)
+        }
+    }
+
+    private fun buildAiConfig(): AiConfig {
+        val state = _uiState.value
+        val baseUrl = state.aiBaseUrl.ifBlank { DEFAULT_AI_BASE_URL }
+        return AiConfig(apiKey = state.aiApiKey, baseUrl = baseUrl)
+    }
+
     private fun publishTheme(mode: DarkMode) {
         DarkModePreference.setForcedDarkMode(
             when (mode) {
@@ -165,7 +229,7 @@ class SettingsViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val settingRepo = SettingRepository(database.settingDao())
-            return SettingsViewModel(settingRepo) as T
+            return SettingsViewModel(settingRepo, DeepSeekAiService()) as T
         }
     }
 }

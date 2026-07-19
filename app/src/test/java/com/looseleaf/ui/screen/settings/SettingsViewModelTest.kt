@@ -3,7 +3,13 @@ package com.looseleaf.ui.screen.settings
 import com.looseleaf.data.dao.SettingDao
 import com.looseleaf.data.entity.SettingEntity
 import com.looseleaf.data.repository.SettingRepository
+import com.looseleaf.domain.model.AiAction
+import com.looseleaf.domain.model.AiConfig
+import com.looseleaf.domain.model.AiAction
+import com.looseleaf.domain.model.AiConfig
 import com.looseleaf.domain.model.DarkMode
+import com.looseleaf.domain.service.AiService
+import com.looseleaf.domain.service.ChatMessage
 import com.looseleaf.ui.theme.DarkModePreference
 import com.looseleaf.ui.theme.FontSizePreference
 import com.looseleaf.ui.theme.ReducedMotionPreference
@@ -28,6 +34,7 @@ class SettingsViewModelTest {
     private lateinit var dao: InMemorySettingDao
     private lateinit var repository: SettingRepository
     private lateinit var viewModel: SettingsViewModel
+    private lateinit var fakeAiService: FakeAiService
 
     @Before
     fun setUp() {
@@ -37,7 +44,11 @@ class SettingsViewModelTest {
         DarkModePreference.setForcedDarkMode(null)
         ReducedMotionPreference.setReducedMotion(false)
         FontSizePreference.setFontSizeSp(16f)
-        viewModel = SettingsViewModel(settingRepository = repository)
+        fakeAiService = FakeAiService()
+        viewModel = SettingsViewModel(
+            settingRepository = repository,
+            aiService = fakeAiService
+        )
     }
 
     @After
@@ -143,6 +154,62 @@ class SettingsViewModelTest {
         assertEquals("loaded-model", reloaded.uiState.value.aiModel)
         assertTrue(reloaded.uiState.value.isAiConfigured)
     }
+    @Test
+    fun `connectivity test loads model ids and selects first available model`() = runTest(dispatcher) {
+        viewModel.setAiApiKey("sk-test")
+        viewModel.setAiBaseUrl("https://example.com/v1/chat/completions")
+        fakeAiService.models = listOf("model-a", "model-b")
+        advanceUntilIdle()
+
+        viewModel.testAiConnectivity()
+        advanceUntilIdle()
+
+        assertEquals(AiConnectivityStatus.SUCCESS, viewModel.uiState.value.aiConnectivityStatus)
+        assertEquals(listOf("model-a", "model-b"), viewModel.uiState.value.availableAiModels)
+        assertEquals("model-a", viewModel.uiState.value.aiModel)
+        assertEquals("model-a", dao.getSetting(SettingsViewModel.KEY_AI_MODEL)?.value)
+    }
+
+    @Test
+    fun `connectivity test exposes service errors`() = runTest(dispatcher) {
+        viewModel.setAiApiKey("sk-test")
+        fakeAiService.modelsError = IllegalStateException("HTTP 401: invalid key")
+        advanceUntilIdle()
+
+        viewModel.testAiConnectivity()
+        advanceUntilIdle()
+
+        assertEquals(AiConnectivityStatus.ERROR, viewModel.uiState.value.aiConnectivityStatus)
+        assertEquals("HTTP 401: invalid key", viewModel.uiState.value.aiConnectivityError)
+    }
+}
+
+private class FakeAiService : AiService {
+    var models: List<String> = emptyList()
+    var modelsError: Throwable? = null
+
+    override suspend fun listModels(config: AiConfig): List<String> {
+        modelsError?.let { throw it }
+        return models
+    }
+
+    override suspend fun chat(config: AiConfig, messages: List<ChatMessage>, model: String) = ""
+    override suspend fun chatStream(
+        config: AiConfig,
+        messages: List<ChatMessage>,
+        onChunk: (String) -> Unit,
+        model: String
+    ) = ""
+    override suspend fun embed(config: AiConfig, text: String, model: String) = FloatArray(0)
+    override suspend fun embedBatch(config: AiConfig, texts: List<String>) = emptyList<FloatArray>()
+    override suspend fun generateTitle(config: AiConfig, content: String, model: String) = ""
+    override suspend fun generateTags(
+        config: AiConfig,
+        content: String,
+        count: Int,
+        model: String
+    ) = emptyList<String>()
+    override suspend fun aiAction(config: AiConfig, content: String, action: AiAction, model: String) = ""
 }
 
 private class InMemorySettingDao : SettingDao {
