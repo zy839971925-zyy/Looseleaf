@@ -107,6 +107,42 @@ class SettingsViewModelTest {
         assertEquals(false, DarkModePreference.forcedDarkMode.first())
         assertEquals(20f, FontSizePreference.fontSizeSp.first())
     }
+
+    @Test
+    fun `ai api key is persisted`() = runTest(dispatcher) {
+        viewModel.setAiApiKey("sk-test-key")
+        advanceUntilIdle()
+        assertEquals("sk-test-key", viewModel.uiState.value.aiApiKey)
+        assertTrue(viewModel.uiState.value.isAiConfigured)
+        assertEquals("sk-test-key", dao.getSetting(SettingsViewModel.KEY_AI_API_KEY)?.value)
+    }
+
+    @Test
+    fun `ai base url and model are persisted`() = runTest(dispatcher) {
+        viewModel.setAiBaseUrl("https://example.com/v1")
+        viewModel.setAiModel("custom-model")
+        advanceUntilIdle()
+        assertEquals("https://example.com/v1", viewModel.uiState.value.aiBaseUrl)
+        assertEquals("custom-model", viewModel.uiState.value.aiModel)
+        assertEquals(
+            "https://example.com/v1",
+            dao.getSetting(SettingsViewModel.KEY_AI_BASE_URL)?.value
+        )
+        assertEquals("custom-model", dao.getSetting(SettingsViewModel.KEY_AI_MODEL)?.value)
+    }
+
+    @Test
+    fun `loads ai settings from repository on init`() = runTest(dispatcher) {
+        dao.upsertSetting(SettingEntity(SettingsViewModel.KEY_AI_API_KEY, "sk-loaded"))
+        dao.upsertSetting(SettingEntity(SettingsViewModel.KEY_AI_BASE_URL, "https://loaded/v1"))
+        dao.upsertSetting(SettingEntity(SettingsViewModel.KEY_AI_MODEL, "loaded-model"))
+        val reloaded = SettingsViewModel(settingRepository = SettingRepository(dao))
+        advanceUntilIdle()
+        assertEquals("sk-loaded", reloaded.uiState.value.aiApiKey)
+        assertEquals("https://loaded/v1", reloaded.uiState.value.aiBaseUrl)
+        assertEquals("loaded-model", reloaded.uiState.value.aiModel)
+        assertTrue(reloaded.uiState.value.isAiConfigured)
+    }
 }
 
 private class InMemorySettingDao : SettingDao {

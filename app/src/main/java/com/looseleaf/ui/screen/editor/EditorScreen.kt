@@ -1,22 +1,39 @@
 package com.looseleaf.ui.screen.editor
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -34,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -44,18 +63,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.looseleaf.R
+import com.looseleaf.domain.model.AiAction
 import com.looseleaf.ui.theme.FontSizePreference
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Full-screen editor driven by [EditorUiState].
  *
  * Content is owned by the ViewModel (passed as [uiState]); the screen mirrors it into a
  * local [TextFieldValue] only to preserve cursor position. Save state is shown in the app
- * bar. AI actions are intentionally not in the primary toolbar until they can update
- * [EditorUiState.content] with dedicated tests.
+ * bar. AI actions (续写/改写/总结/润色) live under the overflow menu and apply via fire-and-wait.
  *
  * Callers must [onFlushAndNavigateBack] so pending edits are flushed before leaving.
  */
@@ -68,6 +92,12 @@ fun EditorScreen(
     onRetrySave: () -> Unit,
     onRenameTitle: (String) -> Unit,
     onFlushAndNavigateBack: suspend () -> Unit,
+    onAiAction: (AiAction) -> Unit = {},
+    onAiActionStreaming: (AiAction) -> Unit = {},
+    onCancelAiAction: () -> Unit = {},
+    onApplyStreamResult: (AiAction) -> Unit = {},
+    onDiscardStreamResult: () -> Unit = {},
+    onClearUserMessage: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -76,6 +106,8 @@ fun EditorScreen(
     var showMenu by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf("") }
+    var showStreamDialog by remember { mutableStateOf(false) }
+    var currentAiAction by remember { mutableStateOf<AiAction?>(null) }
 
     // Local TextFieldValue preserves selection/cursor while content remains VM-owned.
     var textFieldValue by remember {
@@ -87,7 +119,7 @@ fun EditorScreen(
         )
     }
 
-    // Sync VM → field when content changes from outside typing (load / external update).
+    // Sync VM → field when content changes from outside typing (load / AI / external update).
     LaunchedEffect(uiState.content) {
         if (textFieldValue.text != uiState.content) {
             val cursor = textFieldValue.selection.start.coerceIn(0, uiState.content.length)
@@ -98,6 +130,12 @@ fun EditorScreen(
         }
     }
 
+    LaunchedEffect(uiState.userMessageResId) {
+        val resId = uiState.userMessageResId ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(context.getString(resId))
+        onClearUserMessage()
+    }
+
     val saveLabel = when (val state = uiState.saveState) {
         SaveState.Loading -> stringResource(R.string.editor_save_loading)
         SaveState.Editing -> stringResource(R.string.editor_save_editing)
@@ -106,8 +144,48 @@ fun EditorScreen(
         is SaveState.Failed -> stringResource(state.messageResId)
     }
 
+    val defaultExportName = remember(uiState.title) {
+        val base = uiState.title.trim().ifBlank {
+            context.getString(R.string.page_untitled)
+        }.replace(Regex("""[\\/:*?"<>|]"""), "_")
+        "$base.txt"
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val title = uiState.title
+        val content = uiState.content
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val body = buildString {
+                        if (title.isNotBlank()) {
+                            append(title)
+                            append("\n\n")
+                        }
+                        append(content)
+                    }
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(body.toByteArray(Charsets.UTF_8))
+                    } ?: throw IOException("unable to open export destination")
+                }
+            }
+            result.fold(
+                onSuccess = {
+                    snackbarHostState.showSnackbar(context.getString(R.string.editor_export_success))
+                },
+                onFailure = { error ->
+                    if (error is CancellationException) throw error
+                    snackbarHostState.showSnackbar(context.getString(R.string.editor_export_failed))
+                }
+            )
+        }
+    }
+
     // System / gesture back must flush pending debounced edits, not just the app-bar back.
-    BackHandler {
+    BackHandler(enabled = !uiState.isAiLoading) {
         scope.launch { onFlushAndNavigateBack() }
     }
 
@@ -121,11 +199,16 @@ fun EditorScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = saveLabel,
+                            text = if (uiState.isAiLoading) {
+                                stringResource(R.string.ai_chat_thinking)
+                            } else {
+                                saveLabel
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = when (uiState.saveState) {
-                                is SaveState.Failed -> MaterialTheme.colorScheme.error
-                                SaveState.Saved -> MaterialTheme.colorScheme.primary
+                            color = when {
+                                uiState.isAiLoading -> MaterialTheme.colorScheme.primary
+                                uiState.saveState is SaveState.Failed -> MaterialTheme.colorScheme.error
+                                uiState.saveState is SaveState.Saved -> MaterialTheme.colorScheme.primary
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
@@ -134,8 +217,11 @@ fun EditorScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = {
-                            scope.launch { onFlushAndNavigateBack() }
-                        }
+                            if (!uiState.isAiLoading) {
+                                scope.launch { onFlushAndNavigateBack() }
+                            }
+                        },
+                        enabled = !uiState.isAiLoading
                     ) {
                         Icon(
                             Icons.Outlined.ArrowBack,
@@ -161,7 +247,8 @@ fun EditorScreen(
                                 context.getString(R.string.editor_share_untitled)
                             )
                             context.startActivity(share)
-                        }
+                        },
+                        enabled = !uiState.isAiLoading
                     ) {
                         Icon(
                             Icons.Filled.Share,
@@ -169,7 +256,10 @@ fun EditorScreen(
                         )
                     }
                     Box {
-                        IconButton(onClick = { showMenu = true }) {
+                        IconButton(
+                            onClick = { showMenu = true },
+                            enabled = !uiState.isAiLoading
+                        ) {
                             Icon(
                                 Icons.Outlined.MoreVert,
                                 contentDescription = stringResource(R.string.notebook_more)
@@ -187,6 +277,53 @@ fun EditorScreen(
                                     showRenameDialog = true
                                 }
                             )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_export_txt)) },
+                                onClick = {
+                                    showMenu = false
+                                    exportLauncher.launch(defaultExportName)
+                                }
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_continue)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    currentAiAction = AiAction.CONTINUE
+                                    showStreamDialog = true
+                                    onAiActionStreaming(AiAction.CONTINUE)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_rewrite)) },
+                                onClick = {
+                                    showMenu = false
+                                    currentAiAction = AiAction.REWRITE
+                                    showStreamDialog = true
+                                    onAiActionStreaming(AiAction.REWRITE)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_summarize)) },
+                                onClick = {
+                                    showMenu = false
+                                    currentAiAction = AiAction.SUMMARIZE
+                                    showStreamDialog = true
+                                    onAiActionStreaming(AiAction.SUMMARIZE)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_polish)) },
+                                onClick = {
+                                    showMenu = false
+                                    currentAiAction = AiAction.POLISH
+                                    showStreamDialog = true
+                                    onAiActionStreaming(AiAction.POLISH)
+                                }
+                            )
                         }
                     }
                 }
@@ -194,23 +331,65 @@ fun EditorScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        BasicTextField(
-            value = textFieldValue,
-            onValueChange = { next ->
-                textFieldValue = next
-                onContentChanged(next.text)
-            },
+        Box(
             modifier = modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
-            textStyle = TextStyle(
-                fontSize = editorFontSizeSp.sp,
-                lineHeight = (editorFontSizeSp * 1.75f).sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontFamily = FontFamily.SansSerif
-            ),
-            enabled = uiState.saveState !is SaveState.Loading
+        ) {
+            BasicTextField(
+                value = textFieldValue,
+                onValueChange = { next ->
+                    if (!uiState.isAiLoading) {
+                        textFieldValue = next
+                        onContentChanged(next.text)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(16.dp),
+                textStyle = TextStyle(
+                    fontSize = editorFontSizeSp.sp,
+                    lineHeight = (editorFontSizeSp * 1.75f).sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontFamily = FontFamily.SansSerif
+                ),
+                enabled = uiState.saveState !is SaveState.Loading && !uiState.isAiLoading
+            )
+
+            if (uiState.isAiLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(40.dp)
+                )
+            }
+        }
+    }
+
+    // Show stream dialog while loading OR when we have content and dialog hasn't been dismissed yet
+    if (showStreamDialog && currentAiAction != null) {
+        val isCompleteValue = !uiState.isAiLoading && uiState.aiStreamContent.isNotEmpty()
+        AiStreamDialog(
+            streamContent = uiState.aiStreamContent,
+            isComplete = isCompleteValue,
+            onStop = {
+                onCancelAiAction()
+                showStreamDialog = false
+                currentAiAction = null
+            },
+            onApply = {
+                currentAiAction?.let { action ->
+                    onApplyStreamResult(action)
+                }
+                showStreamDialog = false
+                currentAiAction = null
+            },
+            onDiscard = {
+                onDiscardStreamResult()
+                showStreamDialog = false
+                currentAiAction = null
+            }
         )
     }
 
@@ -251,5 +430,95 @@ fun EditorScreen(
                 }
             }
         )
+    }
+}
+
+/**
+ * Full-screen streaming AI dialog.
+ *
+ * While [isComplete] is false, shows a "Stop" button and a loading indicator.
+ * When complete, shows "Apply" (replace content) and "Discard" buttons.
+ */
+@Composable
+private fun AiStreamDialog(
+    streamContent: String,
+    isComplete: Boolean,
+    onStop: () -> Unit,
+    onApply: () -> Unit,
+    onDiscard: () -> Unit
+) {
+    Dialog(onDismissRequest = { if (isComplete) onDiscard() }) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 200.dp, max = 500.dp),
+            shape = MaterialTheme.shapes.large
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp)
+            ) {
+                Text(
+                    text = if (isComplete) stringResource(R.string.editor_ai_complete)
+                    else stringResource(R.string.ai_chat_thinking),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Scrollable AI output
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .heightIn(min = 120.dp, max = 360.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Text(
+                        text = streamContent.ifEmpty { if (isComplete) "" else stringResource(R.string.ai_chat_thinking) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp)
+                            .verticalScroll(rememberScrollState()),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Action buttons
+                if (isComplete) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = onDiscard) {
+                            Text(stringResource(R.string.common_cancel))
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(onClick = onApply) {
+                            Text(stringResource(R.string.editor_ai_apply))
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TextButton(
+                            onClick = onStop
+                        ) {
+                            Text(stringResource(R.string.editor_ai_stop))
+                        }
+                    }
+                }
+            }
+        }
     }
 }

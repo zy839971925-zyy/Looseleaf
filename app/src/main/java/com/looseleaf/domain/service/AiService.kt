@@ -25,7 +25,14 @@ interface AiService {
     suspend fun chat(
         config: AiConfig,
         messages: List<ChatMessage>,
-        model: String = "deepseek-chat"
+        model: String = "deepseek-v4-flash"
+    ): String
+
+    suspend fun chatStream(
+        config: AiConfig,
+        messages: List<ChatMessage>,
+        onChunk: (String) -> Unit,
+        model: String = "deepseek-v4-flash"
     ): String
 
     suspend fun embed(
@@ -42,21 +49,21 @@ interface AiService {
     suspend fun generateTitle(
         config: AiConfig,
         content: String,
-        model: String = "deepseek-chat"
+        model: String = "deepseek-v4-flash"
     ): String
 
     suspend fun generateTags(
         config: AiConfig,
         content: String,
         count: Int = 5,
-        model: String = "deepseek-chat"
+        model: String = "deepseek-v4-flash"
     ): List<String>
 
     suspend fun aiAction(
         config: AiConfig,
         content: String,
         action: AiAction,
-        model: String = "deepseek-chat"
+        model: String = "deepseek-v4-flash"
     ): String
 }
 
@@ -97,6 +104,53 @@ class DeepSeekAiService : AiService {
         return withContext(kotlinx.coroutines.Dispatchers.IO) {
             val response = httpClient.newCall(request).execute()
             parseChatResponse(response.body?.string() ?: "")
+        }
+    }
+
+    override suspend fun chatStream(
+        config: AiConfig,
+        messages: List<ChatMessage>,
+        onChunk: (String) -> Unit,
+        model: String
+    ): String {
+        val body = gson.toJson(mapOf(
+            "model" to model,
+            "messages" to messages.map { mapOf("role" to it.role, "content" to it.content) },
+            "temperature" to 0.7,
+            "stream" to true
+        ))
+
+        val request = Request.Builder()
+            .url("${config.baseUrl}/chat/completions")
+            .header("Authorization", "Bearer ${config.apiKey}")
+            .header("Content-Type", "application/json")
+            .post(body.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        return withContext(Dispatchers.IO) {
+            val response = httpClient.newCall(request).execute()
+            val body = response.body ?: return@withContext ""
+            val source = body.charStream()
+            val reader = java.io.BufferedReader(source)
+            val fullText = StringBuilder()
+            var line: String?
+            while (reader.readLine().also { line = it } != null) {
+                val l = line ?: continue
+                if (!l.startsWith("data: ")) continue
+                val jsonStr = l.removePrefix("data: ")
+                if (jsonStr == "[DONE]") break
+                try {
+                    val json = JsonParser.parseString(jsonStr).asJsonObject
+                    val choices = json.getAsJsonArray("choices")
+                    if (choices.isEmpty()) continue
+                    val delta = choices[0].asJsonObject.getAsJsonObject("delta")
+                    val content = delta.get("content")?.asString ?: continue
+                    fullText.append(content)
+                    onChunk(content)
+                } catch (_: Exception) { }
+            }
+            reader.close()
+            fullText.toString()
         }
     }
 

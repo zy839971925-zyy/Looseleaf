@@ -56,6 +56,10 @@
     <string name="notebook_create_page_failed">创建活页纸失败</string>
     <string name="notebook_delete_page_failed">删除活页纸失败</string>
     <string name="notebook_operation_success">操作完成</string>
+    <string name="notebook_move_page_up">上移</string>
+    <string name="notebook_move_page_down">下移</string>
+    <string name="notebook_pages">共 %d 张</string>
+    <string name="notebook_move_to_notebook">移动到...</string>
 
     <!-- Editor Screen -->
     <string name="editor_save">保存</string>
@@ -72,6 +76,12 @@
     <string name="editor_ai_config_required">请先在设置中配置 API Key</string>
     <string name="editor_ai_complete">AI 操作完成</string>
     <string name="editor_ai_failed">AI 操作失败</string>
+    <string name="editor_ai_apply">应用</string>
+    <string name="editor_ai_stop">停止</string>
+    <string name="editor_rename">重命名</string>
+    <string name="editor_export_txt">导出为 TXT</string>
+    <string name="editor_export_success">导出成功</string>
+    <string name="editor_export_failed">导出失败</string>
 
     <!-- Import Screen -->
     <string name="import_title">导入内容</string>

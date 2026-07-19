@@ -200,7 +200,13 @@ fun MainNavGraph(
                 onChangeCoverColor = { notebook, color ->
                     homeVm.changeCoverColor(notebook.id, color)
                 },
-                onPinToTop = { notebook -> homeVm.pinToTop(notebook) }
+                onPinToTop = { notebook -> homeVm.pinToTop(notebook) },
+                onNavigateToSearch = {
+                    navController.navigate(Route.Search.createRoute("global"))
+                },
+                onNavigateToSettings = {
+                    navController.navigate(Route.Settings.route)
+                }
             )
         }
 
@@ -253,9 +259,15 @@ fun MainNavGraph(
                 onNavigateToSearch = {
                     navController.navigate(Route.Search.createRoute("notebook", notebookId))
                 },
+                onNavigateToAiChat = {
+                    navController.navigate(Route.AiChat.createRoute(notebookId))
+                },
                 onNavigateBack = { navController.popBackStack() },
                 onClearOperation = { notebookVm.clearOperation() },
-                onConsumeImportRequest = { notebookVm.consumeImportRequest() }
+                onConsumeImportRequest = { notebookVm.consumeImportRequest() },
+                onMovePageUp = { pageId -> notebookVm.movePageUp(pageId) },
+                onMovePageDown = { pageId -> notebookVm.movePageDown(pageId) },
+                onMoveToNotebook = { pageId -> notebookVm.movePageToFirstOtherNotebook(pageId) }
             )
         }
 
@@ -291,7 +303,13 @@ fun MainNavGraph(
                 onFlushAndNavigateBack = {
                     editorVm.flushSave()
                     navController.popBackStack()
-                }
+                },
+                onAiAction = { action -> editorVm.performAiAction(action) },
+                onAiActionStreaming = { action -> editorVm.performAiActionStreaming(action) },
+                onCancelAiAction = { editorVm.cancelAiAction() },
+                onApplyStreamResult = { action -> editorVm.applyStreamResult(action) },
+                onDiscardStreamResult = { editorVm.discardStreamResult() },
+                onClearUserMessage = { editorVm.clearUserMessage() }
             )
         }
 

@@ -1,22 +1,31 @@
 package com.looseleaf.ui.screen.notebook
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NoteAlt
@@ -24,17 +33,18 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,11 +70,12 @@ import com.looseleaf.ui.component.OperationState
 import com.looseleaf.ui.theme.LooseleafTokens
 import com.looseleaf.util.DateUtils
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
- * Notebook detail: stable LazyColumn page list with visible create / import / overflow rename+delete.
+ * Notebook detail: iOS-style horizontal card stack for pages with swipe navigation.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun NotebookScreen(
     uiState: NotebookUiState,
@@ -75,9 +87,13 @@ fun NotebookScreen(
     onImport: () -> Unit,
     onExportNotebook: () -> Unit,
     onNavigateToSearch: () -> Unit,
+    onNavigateToAiChat: () -> Unit = {},
     onNavigateBack: () -> Unit,
     onClearOperation: () -> Unit,
     onConsumeImportRequest: () -> Unit,
+    onMovePageUp: (Long) -> Unit,
+    onMovePageDown: (Long) -> Unit,
+    onMoveToNotebook: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -117,10 +133,17 @@ fun NotebookScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = notebookName,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Column {
+                        Text(
+                            text = notebookName,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = stringResource(R.string.notebook_pages, uiState.pages.size),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -180,6 +203,16 @@ fun NotebookScreen(
                                     onExportNotebook()
                                 }
                             )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.notebook_ai)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
+                                },
+                                onClick = {
+                                    showNotebookMenu = false
+                                    onNavigateToAiChat()
+                                }
+                            )
                         }
                     }
                 }
@@ -201,42 +234,260 @@ fun NotebookScreen(
                         }
                     }
                 )
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(
-                        start = LooseleafTokens.contentSpacing,
-                        end = LooseleafTokens.contentSpacing,
-                        top = LooseleafTokens.compactSpacing,
-                        bottom = LooseleafTokens.screenPadding
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(LooseleafTokens.compactSpacing),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(
-                        items = uiState.pages,
-                        key = { it.id }
+            } else if (uiState.pages.isNotEmpty()) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    val pagerState = rememberPagerState(
+                        initialPage = 0,
+                        pageCount = { uiState.pages.size }
+                    )
+
+                    HorizontalPager(
+                        state = pagerState,
+                        contentPadding = PaddingValues(horizontal = 48.dp),
+                        pageSpacing = 16.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        flingBehavior = PagerDefaults.flingBehavior(
+                            state = pagerState,
+                            snapAnimationSpec = spring(
+                                dampingRatio = 0.8f,
+                                stiffness = 300f
+                            )
+                        )
                     ) { page ->
-                        PageListRow(
-                            page = page,
-                            preview = uiState.pagePreviews[page.id].orEmpty(),
-                            menuExpanded = overflowPage?.id == page.id,
-                            onOpen = { onOpenPage(page.id) },
-                            onMore = { overflowPage = page },
-                            onDismissMenu = { overflowPage = null },
-                            onRename = {
-                                overflowPage = null
-                                renameTarget = page
-                                renameText = page.title
-                            },
-                            onDelete = {
-                                overflowPage = null
-                                pendingDelete = page
+                        val pageData = uiState.pages[page]
+                        val preview = uiState.pagePreviews[pageData.id].orEmpty()
+                        val title = pageData.title.ifBlank {
+                            stringResource(R.string.page_untitled)
+                        }
+                        val updated = DateUtils.formatDateTime(pageData.updatedAt)
+                        val meta = stringResource(R.string.page_words, pageData.wordCount) +
+                                " · " + updated
+                        val body = preview.ifBlank {
+                            stringResource(R.string.page_double_tap_edit)
+                        }
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            // Page title above the card
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Card with stack effect
+                            val isMenuExpanded = overflowPage?.id == pageData.id
+
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        val pageOffset =
+                                            (pagerState.currentPage - page) +
+                                                    pagerState.currentPageOffsetFraction
+                                        val absOffset =
+                                            abs(pageOffset).coerceIn(0f, 1f)
+
+                                        scaleX = 1f - absOffset * 0.06f
+                                        scaleY = 1f - absOffset * 0.06f
+                                        alpha = 1f - absOffset * 0.3f
+                                        translationX = absOffset * -32.dp.toPx() *
+                                                if (pageOffset > 0) 1 else -1
+                                        rotationZ = absOffset * 3f *
+                                                if (pageOffset > 0) -1 else 1
+                                    }
+                                    .combinedClickable(
+                                        onClick = { onOpenPage(pageData.id) },
+                                        onLongClick = { overflowPage = pageData }
+                                    ),
+                                elevation = CardDefaults.cardElevation(
+                                    defaultElevation = 6.dp
+                                ),
+                                shape = MaterialTheme.shapes.medium,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp)
+                                ) {
+                                    // Meta row with overflow menu
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = meta,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Box {
+                                            IconButton(
+                                                onClick = {
+                                                    overflowPage =
+                                                        if (isMenuExpanded) null
+                                                        else pageData
+                                                },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.MoreVert,
+                                                    contentDescription = stringResource(
+                                                        R.string.notebook_page_options
+                                                    ),
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = isMenuExpanded,
+                                                onDismissRequest = { overflowPage = null }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            stringResource(R.string.notebook_rename_page)
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            Icons.Outlined.Edit,
+                                                            contentDescription = null
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        overflowPage = null
+                                                        renameTarget = pageData
+                                                        renameText = pageData.title
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            stringResource(R.string.notebook_move_to_notebook)
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            Icons.Outlined.DriveFileMove,
+                                                            contentDescription = null
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        val pageId = pageData.id
+                                                        overflowPage = null
+                                                        onMoveToNotebook(pageId)
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            stringResource(R.string.common_delete)
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            Icons.Outlined.Delete,
+                                                            contentDescription = null
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        overflowPage = null
+                                                        pendingDelete = pageData
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            stringResource(R.string.notebook_move_page_up)
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            Icons.Outlined.ArrowUpward,
+                                                            contentDescription = null
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        overflowPage = null
+                                                        onMovePageUp(pageData.id)
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            stringResource(R.string.notebook_move_page_down)
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            Icons.Outlined.ArrowDownward,
+                                                            contentDescription = null
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        overflowPage = null
+                                                        onMovePageDown(pageData.id)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    // Body preview
+                                    Text(
+                                        text = body,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(
+                                            alpha = 0.7f
+                                        ),
+                                        maxLines = 10,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
-                        )
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        )
+                        }
                     }
+
+                    // Progress slider at the bottom
+                    Slider(
+                        value = pagerState.currentPage.toFloat(),
+                        onValueChange = { newValue ->
+                            scope.launch {
+                                pagerState.animateScrollToPage(newValue.toInt())
+                            }
+                        },
+                        valueRange = 0f..(uiState.pages.size - 1)
+                            .coerceAtLeast(0).toFloat(),
+                        steps = 0,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    )
+
+                    // Page indicator text
+                    Text(
+                        text = "${pagerState.currentPage + 1} / ${uiState.pages.size}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(bottom = 8.dp)
+                    )
                 }
             }
 
@@ -319,86 +570,6 @@ fun NotebookScreen(
             }
         )
     }
-}
-
-@Composable
-private fun PageListRow(
-    page: Page,
-    preview: String,
-    menuExpanded: Boolean,
-    onOpen: () -> Unit,
-    onMore: () -> Unit,
-    onDismissMenu: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val title = page.title.ifBlank { stringResource(R.string.page_untitled) }
-    val updated = DateUtils.formatDateTime(page.updatedAt)
-    val meta = stringResource(R.string.page_words, page.wordCount) + " · " + updated
-    val body = preview.ifBlank { stringResource(R.string.page_double_tap_edit) }
-
-    ListItem(
-        headlineContent = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        supportingContent = {
-            Column {
-                Text(
-                    text = meta,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
-        trailingContent = {
-            Box {
-                IconButton(onClick = onMore) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = stringResource(R.string.notebook_page_options)
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = onDismissMenu
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.notebook_rename_page)) },
-                        leadingIcon = {
-                            Icon(Icons.Outlined.Edit, contentDescription = null)
-                        },
-                        onClick = onRename
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.common_delete)) },
-                        leadingIcon = {
-                            Icon(Icons.Outlined.Delete, contentDescription = null)
-                        },
-                        onClick = onDelete
-                    )
-                }
-            }
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpen)
-    )
 }
 
 @Composable

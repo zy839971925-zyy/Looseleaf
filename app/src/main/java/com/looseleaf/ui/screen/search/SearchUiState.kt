@@ -8,7 +8,9 @@ import com.looseleaf.data.repository.PageSearchResult
 data class SearchUiState(
     val query: String = "",
     val status: SearchStatus = SearchStatus.Idle,
-    val results: List<PageSearchResult> = emptyList()
+    val results: List<PageSearchResult> = emptyList(),
+    /** notebookId → display name cache for result rows. */
+    val notebookNames: Map<Long, String> = emptyMap()
 )
 
 /**

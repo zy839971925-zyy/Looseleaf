@@ -7,29 +7,31 @@ import com.looseleaf.LooseleafApp
 import com.looseleaf.data.database.AppDatabase
 import com.looseleaf.data.repository.PageRepository
 import com.looseleaf.data.repository.SettingRepository
-import com.looseleaf.data.storage.FileStorageManager
 import com.looseleaf.data.vector.LocalVectorStore
+import com.looseleaf.domain.model.AiConfig
 import com.looseleaf.domain.service.AiService
 import com.looseleaf.domain.service.ChatMessage
 import com.looseleaf.domain.service.DeepSeekAiService
+import com.looseleaf.ui.screen.settings.AiSettingsDefaults
+import com.looseleaf.ui.screen.settings.SettingsViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * AI 聊天 ViewModel
- * 管理 RAG 对话和向量检索
+ * AI chat ViewModel — RAG over the current notebook via [LocalVectorStore] + [AiService.chat].
+ * Not true streaming; [isStreaming] is a busy flag for the fire-and-wait request.
  */
 class AiChatViewModel(
     private val pageRepository: PageRepository,
     private val settingRepository: SettingRepository,
     private val vectorStore: LocalVectorStore,
     private val aiService: AiService,
-    private val application: LooseleafApp
+    @Suppress("UNUSED_PARAMETER") private val application: LooseleafApp
 ) : ViewModel() {
 
-    data class ChatMessage(
+    data class UiMessage(
         val id: Long,
         val text: String,
         val role: Role
@@ -37,8 +39,8 @@ class AiChatViewModel(
 
     enum class Role { USER, ASSISTANT }
 
-    private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
-    val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
+    private val _messages = MutableStateFlow<List<UiMessage>>(emptyList())
+    val messages: StateFlow<List<UiMessage>> = _messages.asStateFlow()
 
     private val _isStreaming = MutableStateFlow(false)
     val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
@@ -69,7 +71,7 @@ class AiChatViewModel(
 
     fun sendMessage(query: String) {
         val userId = System.currentTimeMillis()
-        _messages.value = _messages.value + ChatMessage(userId, query, Role.USER)
+        _messages.value = _messages.value + UiMessage(userId, query, Role.USER)
 
         viewModelScope.launch {
             _isStreaming.value = true
@@ -83,11 +85,25 @@ class AiChatViewModel(
                 }
 
                 // Step 3: Get AI config from settings
-                val apiKey = settingRepository.getString("ai_api_key", "")
-                val baseUrl = settingRepository.getString("ai_base_url", "https://api.deepseek.com/v1")
-                val model = settingRepository.getString("ai_model", "deepseek-chat")
+                val apiKey = settingRepository.getString(SettingsViewModel.KEY_AI_API_KEY, "")
+                val baseUrl = settingRepository
+                    .getString(SettingsViewModel.KEY_AI_BASE_URL, SettingsViewModel.DEFAULT_AI_BASE_URL)
+                    .ifBlank { SettingsViewModel.DEFAULT_AI_BASE_URL }
+                val model = settingRepository
+                    .getString(SettingsViewModel.KEY_AI_MODEL, SettingsViewModel.DEFAULT_AI_MODEL)
+                    .ifBlank { SettingsViewModel.DEFAULT_AI_MODEL }
 
-                val aiConfig = com.looseleaf.domain.model.AiConfig(
+                if (apiKey.isBlank()) {
+                    val errorId = System.currentTimeMillis() + 1
+                    _messages.value = _messages.value + UiMessage(
+                        errorId,
+                        "请先在设置中配置 API Key",
+                        Role.ASSISTANT
+                    )
+                    return@launch
+                }
+
+                val aiConfig = AiConfig(
                     apiKey = apiKey,
                     baseUrl = baseUrl,
                     model = model
@@ -105,17 +121,28 @@ class AiChatViewModel(
                     messages = listOf(
                         ChatMessage("system", systemPrompt),
                         ChatMessage("user", query)
-                    )
+                    ),
+                    model = model
                 )
 
                 // Step 5: Add assistant response
                 val assistantId = System.currentTimeMillis() + 1
-                _messages.value = _messages.value + ChatMessage(assistantId, response.ifBlank {
-                    "暂未找到相关内容。请先在活页本中添加内容，然后我可以帮你检索和总结。"
-                }, Role.ASSISTANT)
+                _messages.value = _messages.value + UiMessage(
+                    assistantId,
+                    response.ifBlank {
+                        "暂未找到相关内容。请先在活页本中添加内容，然后我可以帮你检索和总结。"
+                    },
+                    Role.ASSISTANT
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val errorId = System.currentTimeMillis() + 1
-                _messages.value = _messages.value + ChatMessage(errorId, "抱歉，AI 服务暂时不可用：${e.message}", Role.ASSISTANT)
+                _messages.value = _messages.value + UiMessage(
+                    errorId,
+                    "抱歉，AI 服务暂时不可用：${e.message}",
+                    Role.ASSISTANT
+                )
             } finally {
                 _isStreaming.value = false
             }
@@ -137,10 +164,16 @@ class AiChatViewModel(
             val pageRepo = PageRepository(
                 database.pageDao(),
                 database.tagDao(),
-                com.looseleaf.LooseleafApp.getFileStorage()
+                LooseleafApp.getFileStorage()
             )
             val settingRepo = SettingRepository(database.settingDao())
-            return AiChatViewModel(pageRepo, settingRepo, LocalVectorStore(), DeepSeekAiService(), application) as T
+            return AiChatViewModel(
+                pageRepo,
+                settingRepo,
+                LocalVectorStore(),
+                DeepSeekAiService(),
+                application
+            ) as T
         }
     }
 }

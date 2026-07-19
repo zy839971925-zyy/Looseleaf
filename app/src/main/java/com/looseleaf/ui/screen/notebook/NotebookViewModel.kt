@@ -16,6 +16,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -165,6 +166,55 @@ class NotebookViewModel(
 
     fun clearSelection() {
         _uiState.update { it.copy(selection = emptySet()) }
+    }
+
+    fun movePageUp(pageId: Long) {
+        viewModelScope.launch {
+            val pages = _uiState.value.pages
+            val index = pages.indexOfFirst { it.id == pageId }
+            if (index <= 0) return@launch
+            val current = pages[index]
+            val previous = pages[index - 1]
+            pageRepository.swapSortOrder(current.id, previous.id)
+        }
+    }
+
+    fun movePageDown(pageId: Long) {
+        viewModelScope.launch {
+            val pages = _uiState.value.pages
+            val index = pages.indexOfFirst { it.id == pageId }
+            if (index < 0 || index >= pages.size - 1) return@launch
+            val current = pages[index]
+            val next = pages[index + 1]
+            pageRepository.swapSortOrder(current.id, next.id)
+        }
+    }
+
+    fun movePageToNotebook(pageId: Long, targetNotebookId: Long) {
+        viewModelScope.launch {
+            try {
+                pageRepository.moveToNotebook(pageId, targetNotebookId)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { }
+        }
+    }
+
+    /**
+     * Moves [pageId] to the first notebook whose id differs from the current one.
+     * No-op when there is no other notebook.
+     */
+    fun movePageToFirstOtherNotebook(pageId: Long) {
+        viewModelScope.launch {
+            try {
+                val targetId = notebookRepository.getAllNotebooks()
+                    .first()
+                    .map { it.id }
+                    .firstOrNull { it != notebookId }
+                    ?: return@launch
+                pageRepository.moveToNotebook(pageId, targetId)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { }
+        }
     }
 
     private suspend fun loadPreviews(pageIds: List<Long>): Map<Long, String> = coroutineScope {

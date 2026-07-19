@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.looseleaf.LooseleafApp
 import com.looseleaf.R
 import com.looseleaf.data.database.AppDatabase
+import com.looseleaf.data.repository.NotebookRepository
 import com.looseleaf.data.repository.PageRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -30,6 +32,7 @@ import kotlinx.coroutines.launch
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class SearchViewModel(
     private val pageRepository: PageRepository,
+    private val notebookRepository: NotebookRepository,
     private val notebookId: Long?
 ) : ViewModel() {
 
@@ -40,23 +43,35 @@ class SearchViewModel(
 
     init {
         viewModelScope.launch {
+            // Load notebook names once so result rows can show a stable label.
+            runCatching {
+                notebookRepository.getAllNotebooks().first()
+                    .associate { it.id to it.name }
+            }.getOrDefault(emptyMap()).let { names ->
+                _uiState.update { it.copy(notebookNames = names) }
+            }
+        }
+        viewModelScope.launch {
             queryFlow
                 .debounce(SEARCH_DEBOUNCE_MS)
                 .flatMapLatest { rawQuery ->
                     val query = rawQuery.trim()
+                    val notebookNames = _uiState.value.notebookNames
                     when {
                         query.isEmpty() -> flowOf(
                             SearchUiState(
                                 query = rawQuery,
                                 status = SearchStatus.Idle,
-                                results = emptyList()
+                                results = emptyList(),
+                                notebookNames = notebookNames
                             )
                         )
                         query.length < MIN_QUERY_LENGTH -> flowOf(
                             SearchUiState(
                                 query = rawQuery,
                                 status = SearchStatus.MinimumQueryLength,
-                                results = emptyList()
+                                results = emptyList(),
+                                notebookNames = notebookNames
                             )
                         )
                         else -> flow {
@@ -64,7 +79,8 @@ class SearchViewModel(
                                 SearchUiState(
                                     query = rawQuery,
                                     status = SearchStatus.Searching,
-                                    results = emptyList()
+                                    results = emptyList(),
+                                    notebookNames = notebookNames
                                 )
                             )
                             pageRepository.search(query, notebookId)
@@ -76,7 +92,8 @@ class SearchViewModel(
                                         } else {
                                             SearchStatus.Success
                                         },
-                                        results = matches
+                                        results = matches,
+                                        notebookNames = notebookNames
                                     )
                                 }
                                 .catch {
@@ -84,7 +101,8 @@ class SearchViewModel(
                                         SearchUiState(
                                             query = rawQuery,
                                             status = SearchStatus.Failed(R.string.search_failed),
-                                            results = emptyList()
+                                            results = emptyList(),
+                                            notebookNames = notebookNames
                                         )
                                     )
                                 }
@@ -98,7 +116,12 @@ class SearchViewModel(
                         if (pipelineState.query.trim() != current.query.trim()) {
                             current
                         } else {
-                            pipelineState.copy(query = current.query)
+                            pipelineState.copy(
+                                query = current.query,
+                                notebookNames = current.notebookNames.ifEmpty {
+                                    pipelineState.notebookNames
+                                }
+                            )
                         }
                     }
                 }
@@ -127,7 +150,9 @@ class SearchViewModel(
 
     fun clear() {
         queryFlow.value = ""
-        _uiState.value = SearchUiState()
+        _uiState.update {
+            SearchUiState(notebookNames = it.notebookNames)
+        }
     }
 
     companion object {
@@ -142,12 +167,14 @@ class SearchViewModel(
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val notebookRepo = NotebookRepository(database.notebookDao())
             val pageRepo = PageRepository(
                 database.pageDao(),
                 database.tagDao(),
-                LooseleafApp.getFileStorage()
+                LooseleafApp.getFileStorage(),
+                notebookRepo
             )
-            return SearchViewModel(pageRepo, notebookId) as T
+            return SearchViewModel(pageRepo, notebookRepo, notebookId) as T
         }
     }
 }

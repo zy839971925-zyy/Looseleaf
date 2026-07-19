@@ -206,6 +206,8 @@ fun ImportScreen(
                             }
                         } catch (_: SecurityException) {
                             clipboardText = ""
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                             clipboardText = ""
                         }
@@ -255,7 +257,15 @@ fun ImportScreen(
 
                 when (val op = operation) {
                     is OperationState.Running -> {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        val progress = uiState.progress
+                        if (progress != null) {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                         Row(
                             modifier = Modifier.align(Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically,
@@ -263,7 +273,14 @@ fun ImportScreen(
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             Text(
-                                text = stringResource(op.labelResId),
+                                text = if (progress != null) {
+                                    stringResource(
+                                        R.string.import_progress_percent,
+                                        (progress * 100f).toInt().coerceIn(0, 100)
+                                    )
+                                } else {
+                                    stringResource(op.labelResId)
+                                },
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -481,6 +498,8 @@ private fun uriToFile(context: android.content.Context, uri: Uri): File? {
         }
         inputStream.close()
         tempFile
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (_: Exception) {
         null
     }

@@ -6,7 +6,7 @@ package com.looseleaf.domain.model
 data class AiConfig(
     val apiKey: String = "",
     val baseUrl: String = "https://api.deepseek.com/v1",
-    val model: String = "deepseek-chat",
+    val model: String = "deepseek-v4-flash",
     val embeddingModel: String = "text-embedding-v3",
     val autoNamingEnabled: Boolean = false,
     val autoTaggingEnabled: Boolean = false

@@ -6,7 +6,12 @@ package com.looseleaf.ui.screen.editor
 data class EditorUiState(
     val title: String = "",
     val content: String = "",
-    val saveState: SaveState = SaveState.Loading
+    val saveState: SaveState = SaveState.Loading,
+    val isAiLoading: Boolean = false,
+    /** One-shot snackbar message; clear via [EditorViewModel.clearUserMessage]. */
+    val userMessageResId: Int? = null,
+    /** Content streamed from AI; non-empty when streaming completes. */
+    val aiStreamContent: String = ""
 )
 
 /**

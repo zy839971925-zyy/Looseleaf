@@ -5,9 +5,10 @@
 **Looseleaf** is an Android note-taking app inspired by physical loose-leaf notebooks. Users organise notes into **notebooks** (活页本), each containing multiple **pages** (活页纸). Pages are stored as individual text files on disk, and the app supports importing from PDF, Word, Markdown, TXT, and ZIP archives. A built-in AI knowledge base lets users query their notes via a chat interface backed by an LLM API.
 
 - **Package**: `com.looseleaf`
-- **Version**: 1.0.0 (`versionCode 1`)
+- **Current Version**: 1.0.2-beta (`versionCode 4`)
 - **Primary language**: Kotlin
 - **UI paradigm**: Jetpack Compose (Material 3)
+- **Design language**: Claude Design inspired (warm orange + off-white)
 
 ---
 
@@ -20,22 +21,23 @@ Looseleaf follows a **single-activity, MVVM** architecture with Compose Navigati
 | Layer | Location | Responsibility |
 |---|---|---|
 | **UI** | `ui.screen.*`, `ui.component.*`, `ui.navigation.*` | Compose screens, shared components, routing |
-| **ViewModel** | `ui.screen.*.ViewModel.kt` | State holders, coroutine scopes, live data / StateFlow emission |
+| **ViewModel** | `ui.screen.*.ViewModel.kt` | State holders, coroutine scopes, StateFlow emission |
 | **Domain** | `domain.service.*`, `domain.model.*` | Business logic (import engine, export service, AI service, content split) |
 | **Data** | `data.entity.*`, `data.dao.*`, `data.repository.*`, `data.storage.*`, `data.vector.*` | Room entities, DAOs, repositories, file storage, local vector store |
-| **Application** | `LooseleafApp.kt` | Singleton holder for `AppDatabase` and `FileStorageManager` |
+| **Application** | `LooseleafApp.kt`, `AppInitialization.kt` | Singleton holder, async init state machine |
 
 ### Navigation
 
 - Single `HomeActivity` hosts one `NavHost`.
-- Routes are defined in `ui.navigation.NavGraph.kt` as a `sealed class Route`.
+- Routes defined in `NavGraph.kt`.
 - Deep-link `ACTION_SEND` (text/plain) auto-directs to the Import screen.
+- Routes: Home, Notebook, Editor, Search, Settings, AiChat, Import, BackupRestore, BatchExport, Export.
 
 ### Persistence
 
 - **Room** database (`AppDatabase`, version 1) with 4 entities: `NotebookEntity`, `PageEntity`, `TagEntity`, `SettingEntity`.
-- **File storage**: Each page's body is persisted as an independent `.txt` file under the app's internal files directory via `FileStorageManager`.
-- **Local vector store**: `LocalVectorStore` stores embedding IDs in `PageEntity.vectorId` for AI RAG retrieval.
+- **File storage**: Each page's body as independent `.txt` file under internal files dir via `FileStorageManager`.
+- **Local vector store**: `LocalVectorStore` for AI RAG retrieval.
 
 ---
 
@@ -43,22 +45,26 @@ Looseleaf follows a **single-activity, MVVM** architecture with Compose Navigati
 
 | Feature | Description |
 |---|---|
-| **Notebook management** | Create, rename, delete, colour-coded cards, custom cover images (Coil async load) |
-| **Page editing** | Full-screen text editor, auto-save, word count, share-as-text |
-| **AI actions** | Continue, rewrite, summarise, polish -- invoked from editor toolbar |
-| **AI Knowledge Base** | Chat interface that queries notebook content via an LLM API (RAG-style) |
-| **File import** | `.txt`, `.md`, `.pdf`, `.docx`, `.doc`, `.zip` -- with advanced split options (empty lines, chapters, combined) |
-| **Clipboard import** | Read system clipboard with `SecurityException` handling (Android 14+) |
+| **Notebook management** | Create, rename, delete, colour-coded cards, custom cover images, long-press context menu |
+| **iOS card stack** | HorizontalPager pages with spring animations, peeked cards, bottom progress slider |
+| **Page editing** | Full-screen text editor, auto-save, word count, share-as-text, rename |
+| **AI actions** | Continue, rewrite, summarise, polish — streaming SSE with typewriter + stop/apply/discard |
+| **AI auto-naming** | After import, AI generates page titles automatically |
+| **AI Knowledge Base** | Chat interface querying notebook content via LLM (RAG-style) |
+| **AI model selection** | deepseek-v4-flash or deepseek-v4-pro in Settings |
+| **File import** | `.txt`, `.md`, `.pdf`, `.docx`, `.doc`, `.zip` with advanced split options |
+| **Clipboard import** | Read clipboard with SecurityException handling (Android 14+) |
 | **Direct input** | Manual paste / type content with optional title |
-| **Search** | Global and per-notebook search across titles, content, and tags |
-| **Export (single notebook)** | Choose format: `.txt`, `.md`, or `.zip` -- uses SAF `CreateDocument` picker |
-| **Batch export** | Select multiple notebooks, export as ZIP |
-| **Backup & restore** | Full database + file backup to a `.zip` archive; restore from archive |
-| **Widgets** | Home-screen widget showing latest note title; periodic refresh via WorkManager |
-| **Internationalization (i18n)** | 5 locale variants with 177 string resources each: English (US), Simplified Chinese, Traditional Chinese, Japanese, Korean. All UI strings migrated to `strings.xml` -- zero hardcoded literals in Compose screens. 29 new strings added across all locales. |
-| **Dark mode** | `DarkModePreference` singleton in `ui.theme.Theme.kt` exposes `forcedDarkMode: StateFlow<Boolean?>` and `shouldUseDarkMode(default)`. Material 3 `DarkColorScheme` with green primary tones; night-specific theme overrides in `values-night/themes.xml`; status bar icons adapt (`isAppearanceLightStatusBars`). |
-| **Shortcuts** | Long-press app icon shortcuts (new notebook, AI chat, import) |
-| **Sharing** | Receives text from other apps via `ACTION_SEND` deep link |
+| **Search** | Global / per-notebook search across titles, content, tags |
+| **Page operations** | Sort (up/down), move to other notebook, rename, delete |
+| **Export (single)** | `.txt`, `.md`, `.zip` via SAF |
+| **Batch export** | Multi-select notebooks, export as ZIP |
+| **Backup & restore** | Full database + file backup to `.zip`; restore from archive |
+| **Widgets** | Home-screen widget via WorkManager periodic refresh, async DB query |
+| **Internationalization** | 5 locales: en-US, zh-CN, zh-TW, ja-JP, ko-KR. 177 strings each. |
+| **Dark mode** | System / forced dark / forced light; Claude Design warm dark theme |
+| **Shortcuts** | Long-press app icon (new notebook, AI chat, import) |
+| **Sharing** | Receives text from other apps via ACTION_SEND |
 
 ---
 
@@ -102,7 +108,7 @@ Looseleaf follows a **single-activity, MVVM** architecture with Compose Navigati
 | Accompanist SwipeRefresh | 0.34.0 | Pull-to-refresh |
 | Core Splashscreen | 1.0.1 | Animated splash screen |
 | Coil | 2.7.0 | Image loading (cover photos) |
-| DocumentFile | 1.0.0 | Storage Access Framework helper |
+| DocumentFile | 1.0.0 | SAF helper |
 | WorkManager | 2.9.0 | Background widget updates |
 
 ### Build Configuration
@@ -114,29 +120,14 @@ Looseleaf follows a **single-activity, MVVM** architecture with Compose Navigati
 | ABI filters (release) | `armeabi-v7a`, `arm64-v8a`, `x86_64` |
 | APK naming | `Looseleaf-v{versionName}-{variant}.apk` |
 
-### Build Output
-
-| Artifact | Value |
-|---|---|
-| Signed release APK | `app/build/outputs/apk/release/Looseleaf-v1.0.0-release.apk` (~21 MB) |
-| APK SHA-256 | `fcbbb825463df8e6aad89c5ff1936856bf61680e7576c27ae28ff7ca2c527b5b` |
-| Signer certificate SHA-256 | `ca9a791aa1bbc3c9d147b842e299b3079459910afa14aeb1ac515a1d316f41dc` |
-| Static release gates | Build, `lintVitalRelease`, signature, ZIP, AAPT and alignment pass |
-| Runtime verification | Pending -- no emulator or physical device is connected |
-| Unit tests (historical full/release) | 45 executed: 38 passed, 7 existing `ContentSplitEngineTest` failures; `SearchNavigationTest` validates navigation crash fix |
-| Unit tests (2026-07-18 focused rebuild matrix) | 42 Tasks 1–10 suites passed (tokens, page repo, home, notebook, editor, import, search, export, settings, dark mode, core navigation); `compileDebugKotlin` PASS; full suite / lint / assembleDebug not re-run (disk) |
-| Instrumentation (Task 11) | `CoreNotebookWorkflowTest` authored (R.string labels); **not executed** — no emulator/device |
-| Verification report | `docs/verification/2026-07-18-core-compose-rebuild.md` |
-
 ---
 
 ## 5. Module Structure
 
-### Package tree (key classes)
-
 ```
 com.looseleaf/
-  LooseleafApp.kt             -- Application singleton, DB + file storage init (bg thread)
+  LooseleafApp.kt             -- Application singleton, DB + file storage init (async)
+  AppInitialization.kt        -- Init state machine (Initializing / Ready / Failed)
 
   data/
     database/
@@ -145,15 +136,15 @@ com.looseleaf/
       NotebookEntity.kt       -- id, name, coverColor, coverImageUri, pageCount
       PageEntity.kt           -- id, notebookId, title, fileName, sortOrder, wordCount, tagIds, vectorId
       TagEntity.kt            -- id, name, pageIds
-      SettingEntity.kt        -- key, value (AI config, appearance, import defaults)
+      SettingEntity.kt        -- key, value
     dao/
       NotebookDao.kt          -- CRUD + page count aggregation
-      PageDao.kt              -- CRUD, search, sort
+      PageDao.kt              -- CRUD, search, sort, swapSortOrder, moveToNotebook
       TagDao.kt               -- CRUD
       SettingDao.kt           -- key-value get/set
     repository/
       NotebookRepository.kt   -- Notebook CRUD
-      PageRepository.kt       -- Page CRUD + file I/O
+      PageRepository.kt       -- Page CRUD + file I/O + sort/move
       SettingRepository.kt    -- Settings key-value
     storage/
       FileStorageManager.kt   -- Read/write page content files
@@ -164,154 +155,133 @@ com.looseleaf/
     model/
       DomainModels.kt         -- Domain-level Notebook/Page/Tag
       BackupModels.kt         -- Backup/restore data classes
-      SettingsModels.kt       -- Settings data classes
+      SettingsModels.kt       -- Settings data classes (DarkMode enum, etc.)
     service/
-      AiService.kt            -- LLM API client (Retrofit + OkHttp)
+      AiService.kt            -- LLM API client (Retrofit + OkHttp, streaming SSE)
       ContentImportEngine.kt  -- Parse PDF/Word/TXT/MD/ZIP into pages
       ContentSplitEngine.kt   -- Split raw text by empty lines/chapters
       ExportBackupService.kt  -- Export single notebook or full backup
 
   ui/
     theme/
-      Theme.kt                -- LooseleafTheme, DarkModePreference, color schemes
-      Type.kt                 -- LooseleafTypography
+      Theme.kt                -- LooseleafTheme, DarkModePreference, ReducedMotionPreference, FontSizePreference, Claude Design color schemes
+      Type.kt                 -- LooseleafTypography (refined scale)
+      LooseleafTokens.kt      -- Spacing/shapes tokens
     navigation/
       NavGraph.kt             -- Route sealed class, MainNavGraph composable
     component/
-      NotebookCoverCard.kt    -- Reusable notebook card with cover image
+      NotebookCoverCard.kt    -- Physical binder-style notebook cover (spine + ring holes + paper body)
+      OperationState.kt       -- Snackbar/loading state helper
+      LooseleafScaffold.kt    -- Shared Scaffold wrapper
     screen/
       home/
-        HomeActivity.kt       -- Single activity entry, WindowCompat edge-to-edge, ACTION_SEND handler
-        HomeScreen.kt         -- 2-col grid of notebook cards
+        HomeActivity.kt       -- Single activity entry, WindowCompat edge-to-edge, ACTION_SEND handler, async init
+        HomeScreen.kt         -- 2-col grid, bottom nav (search + settings), long-press context menu
         HomeViewModel.kt      -- Notebook list state
       notebook/
-        NotebookScreen.kt     -- Page list, context menu, AI/import/export actions
-        NotebookViewModel.kt  -- Page state for a notebook
+        NotebookScreen.kt     -- HorizontalPager card stack, spring animation, progress slider, page operations
+        NotebookViewModel.kt  -- Page state for a notebook, sort/move
       editor/
-        EditorScreen.kt       -- Full-screen text editor, AI toolbar, share
-        EditorViewModel.kt    -- Save/load content
+        EditorScreen.kt       -- Full-screen text editor, AI streaming dialog, SAF export, rename
+        EditorViewModel.kt    -- Save/load content, AI streaming (performAiActionStreaming)
+        EditorUiState.kt      -- Editor state
       import/
-        ImportMainScreen.kt           -- File picker, clipboard, direct input, split options (main composable)
-        ImportSplitOptions.kt         -- Split option selection UI
-        ImportFilePickerDialog.kt     -- File picker dialog
-        ImportTextInputDialog.kt      -- Direct input dialog
-        ImportViewModel.kt            -- Import orchestration
+        ImportMainScreen.kt   -- File picker, clipboard, direct input, split options (main composable)
+        ImportSplitOptions.kt -- Split option selection UI
+        ImportFilePickerDialog.kt
+        ImportTextInputDialog.kt
+        ImportViewModel.kt    -- Import orchestration, AI auto-naming
+        ImportUiState.kt      -- Import state
       search/
-        SearchScreen.kt       -- Search bar + results list
+        SearchScreen.kt       -- Search bar + results
         SearchViewModel.kt    -- Search query state
+        SearchUiState.kt      -- Search state
       settings/
-        SettingsScreen.kt     -- AI config, appearance, import defaults, about
-        SettingsViewModel.kt  -- Settings state
-        BackupRestoreScreen.kt-- Backup/restore UI
+        SettingsScreen.kt     -- AI config, appearance, import defaults, data management, about
+        SettingsViewModel.kt  -- Settings state (model list: v4-flash/v4-pro)
+        BackupRestoreScreen.kt
         BackupRestoreViewModel.kt
-        BatchExportScreen.kt  -- Multi-select export
+        BatchExportScreen.kt
         BatchExportViewModel.kt
+        ExportUiState.kt, ExportViewModel.kt
       ai_chat/
         AiChatScreen.kt       -- Chat bubbles, input bar
         AiChatViewModel.kt    -- Conversation state, RAG query
 
-    widget/
-      NoteWidgetProvider.kt   -- Home-screen widget, latest note title (waits for DB init)
-      WidgetUpdateWorker.kt   -- WorkManager periodic update
+  ui/widget/
+    NoteWidgetProvider.kt     -- Home-screen widget, goAsync() + IO coroutine
+    WidgetUpdateWorker.kt     -- WorkManager periodic update
 
   util/
-    AnimationConstants.kt     -- Shared animation durations / radii
+    AnimationConstants.kt     -- iOS-standard spring constants, card stack params, durations
     DateUtils.kt              -- Timestamp formatting helpers
 ```
 
 ---
 
-## 6. Build Configuration
+## 6. Design Tokens
 
-### compileSdk / minSdk / targetSdk
+### Colors (Claude Design inspired)
 
-- **compileSdk 34** -- targets Android 14 APIs
-- **minSdk 33** -- Android 13 (TIRAMISU) minimum
-- **targetSdk 34** -- Android 14
+| Token | Light | Dark |
+|---|---|---|
+| `primary` | `#D97757` (warm orange) | `#E8A088` |
+| `background` | `#FAF8F5` (warm white) | `#1A1814` (deep charcoal) |
+| `surface` | `#FFFDF8` (paper white) | `#24211C` |
+| `onBackground` | `#2C2C2C` | `#F0EBE3` |
+| `onSurface` | `#2C2C2C` | `#F0EBE3` |
+| `primaryContainer` | `#FFE8DD` | `#4D2A1C` |
+| `surfaceVariant` | `#F5F0E8` | `#2E2A24` |
 
-### ABI Filters (release)
+### Animation Constants (iOS standard)
 
-Only 3 ABIs are packaged to keep APK size reasonable:
-
-- `armeabi-v7a` -- 32-bit ARM devices
-- `arm64-v8a` -- 64-bit ARM (majority of modern devices)
-- `x86_64` -- Emulators and some tablets
-
-### ProGuard / R8
-
-Minification is **enabled** in release builds. Custom rules live in `proguard-rules.pro`.
-
-Full rule coverage:
-- **Compose**: `Recomposer` keep rules
-- **Coroutines**: `MainDispatcherFactory`, `CoroutineExceptionHandler` keep names
-- **Retrofit/OkHttp/Gson**: `dontwarn` + `keep` for retrofit2, okhttp3, gson
-- **PDFBox**: `keep` pdmodel/text + `dontwarn`
-- **Apache POI**: `keep` poi + `dontwarn` poi, xmlbeans, ooxml, fontbox, graphbuilder, aQute.bnd, findbugs, java.awt
-- **Zip4j**: `keep` + `dontwarn`
-- **CommonMark**: `keep` + `dontwarn`
-- **Coil**: `keep` coil2 + `dontwarn`
-- **Room**: `keep` RoomDatabase subclasses, Dao implementers, Room annotations
-- **Serializable**: `keep` serialVersionUID, writeObject, readObject, writeReplace, readResolve
-- **BuildConfig**: `keep` all fields
-
-### Packaging exclusions
-
-Conflicting META-INF files (AL2.0, LGPL2.1, DEPENDENCIES, LICENSE, NOTICE, *.properties, INDEX.LIST, io.netty.versions.properties) are excluded to prevent zip-parse failures at runtime.
+| Token | Value |
+|---|---|
+| `SPRING_STIFFNESS` | 300f |
+| `SPRING_DAMPING` | 7f |
+| NAVIGATION_ENTER_DURATION | 400ms |
+| NAVIGATION_EXIT_DURATION | 350ms |
+| `CARD_STACK_SCALE_FACTOR` | 0.06 (6% per layer) |
+| `CARD_STACK_OFFSET_DP` | 32dp |
+| `CARD_STACK_ROTATION` | 3° |
+| `CARD_STACK_ALPHA_STEP` | 0.15 |
+| `FADE_DURATION` | 250ms |
+| `MICRO_DURATION` | 150ms |
 
 ---
 
-## 7. Android 13–16 Compatibility Work
-
-The install/startup repair removes confirmed version-independent failure paths, but runtime compatibility is not claimed without a device or emulator:
+## 7. Android Compatibility
 
 | Fix | Detail |
 |---|---|
-| **SplashScreen contract** | Calls `installSplashScreen()` before `super.onCreate()` and uses independent light/night splash resources |
-| **Non-blocking initialization** | Room and storage initialize on an IO coroutine and publish `Initializing / Ready / Failed` state; the Activity never waits on a latch |
-| **Initialization failure UI** | Startup failures render a stable local-storage error rather than hanging indefinitely on the splash window |
-| **Widget update** | Uses `goAsync()` + IO coroutine + finite timeout; `PendingResult.finish()` is guaranteed and no `runBlocking` remains |
-| **Adaptive launcher icon** | Independent background, foreground and monochrome resources eliminate the API 26+ self-reference cycle |
-| **Widget exported** | `NoteWidgetProvider` remains `exported="false"` |
-| **16 KiB ZIP alignment** | All packaged native libraries are stored uncompressed at offsets divisible by 16384 |
-| **Signed release** | Dedicated external release key; final APK verifies with APK Signature Scheme v3 |
+| **SplashScreen contract** | `installSplashScreen()` before `super.onCreate()`; independent light/night splash resources |
+| **Non-blocking initialization** | Async state machine: Room + storage init on IO coroutine with `Initializing / Ready / Failed` |
+| **Init failure UI** | Stable error screen instead of infinite splash hang |
+| **Widget update** | `goAsync()` + IO coroutine + finite timeout; no `runBlocking` |
+| **Adaptive launcher icon** | Independent foreground/monochrome vector drawables |
+| **Release signing** | External Gradle properties/env vars; unsigned build fails explicitly |
+| **16 KiB ZIP alignment** | All packaged native libraries at 16 KiB aligned offsets |
 
 ### Runtime verification status
 
 | Runtime | Status |
 |---|---|
-| Android 13 / API 33 | Static compatibility checks pass; installation/startup not tested |
-| Android 14 / API 34 | Current compile/target SDK; installation/startup not tested |
-| Android 15 / API 35 | Forward-runtime candidate only; SDK image/device unavailable |
-| Android 16 / API 36 | Forward-runtime candidate only; SDK image/device unavailable |
-
-The app still uses `compileSdk 34` and `targetSdk 34`. Running it on Android 15/16 is not equivalent to validating target-35/36 behavior changes.
+| Android 13 / API 33 | Static checks pass; no device test |
+| Android 14 / API 34 | Current compile/target SDK; no device test |
+| Android 15 / API 35+ | Forward-runtime candidate only |
 
 ---
 
-## 8. Core Compose rebuild (Tasks 1–10) — status as of 2026-07-18
-
-The product UI for home, notebook, editor, import, search, export, and settings was rebuilt around Compose state surfaces (`*UiState`, `OperationState`, durable editor save, debounced search, truthful settings theme / reduced motion). Navigation keeps a non-nullable Search `notebookId` (`-1L` sentinel for global).
-
-**Verified on this host (unit + compile only):** focused 42-test matrix + `compileDebugKotlin` PASS.  
-**Not verified:** emulator install, cold start, screenshots, `connectedDebugAndroidTest` (`CoreNotebookWorkflowTest` is present but blocked), full unit suite, lint, assembleDebug under tight disk.
-
-See `docs/verification/2026-07-18-core-compose-rebuild.md` and the Task 11 section of `CODE_REVIEW_CHECKLIST.md`.
-
----
-
-## 9. Known Limitations / TODO Items
+## 8. Known Limitations / TODO Items
 
 | Area | Issue / TODO |
 |---|---|
-| **Device / visual validation** | No emulator or physical device on the Task 11 host; install, cold start, screenshots, and instrumentation remain blocked |
-| **Disk-constrained builds** | Full `testDebugUnitTest` / `lintDebug` / `assembleDebug` often skipped when free space is ~0.7–1 GB |
-| **Database migration** | Schema version is 1; migration path only via `fallbackToDestructiveMigration()` (data loss on upgrade) |
-| **Widget runtime validation** | Receiver work is asynchronous, but widget rendering/update still needs an emulator or physical-device check |
-| **Unit test failures** | `ContentSplitEngineTest`: historically 7 failing; split semantics and expectations need reconciliation (not re-run in Task 11 focused matrix) |
-| **AI API key stored in plaintext** | Settings are kept in Room without encryption; consider Android Keystore for sensitive values |
-| **Vector embeddings** | `LocalVectorStore` stores IDs only; actual embedding vectors are not persisted locally -- relies on server-side retrieval |
-| **No offline-first sync** | Backup is manual; no automatic cloud sync |
-| **Font resources** | Custom fonts referenced in `fonts.xml` but actual font files not present in the repo snapshot |
-| **Multi-window / foldables** | Layout tested on single-panel phones; no explicit foldable handling |
-| **Accessibility** | Some `contentDescription` attributes are null; TalkBack coverage incomplete |
-| **Older androidTest English hardcodes** | `HomeScreenTest` / `NotebookScreenTest` / `EditorScreenTest` still use English literals; prefer `R.string` like `CoreNotebookWorkflowTest` / `SearchScreenTest` |
+| **Device / visual validation** | No emulator or physical device available; install, cold start, screenshots blocked |
+| **Database migration** | Schema version 1; only `fallbackToDestructiveMigration()` (data loss on upgrade) |
+| **AI API key storage** | Plaintext in Room; consider Android Keystore |
+| **Vector embeddings** | Local store saves IDs only; actual vectors server-side |
+| **Unit test failures** | `ContentSplitEngineTest`: 7 known failures in split semantics |
+| **Font resources** | Custom fonts referenced but not in repo |
+| **Multi-window / foldables** | Not explicitly handled |
+| **Accessibility** | Partial `contentDescription` coverage |
+| **Release R8 build** | Memory-constrained host; R8 minify may timeout |

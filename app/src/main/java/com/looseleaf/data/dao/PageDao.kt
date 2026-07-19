@@ -61,6 +61,18 @@ interface PageDao {
     @Query("UPDATE pages SET vectorId = :vectorId WHERE id = :id")
     suspend fun updateVectorId(id: Long, vectorId: String?)
 
+    @Query("""
+        UPDATE pages SET sortOrder = CASE
+            WHEN id = :id1 THEN (SELECT sortOrder FROM pages WHERE id = :id2)
+            WHEN id = :id2 THEN (SELECT sortOrder FROM pages WHERE id = :id1)
+            ELSE sortOrder
+        END WHERE id IN (:id1, :id2)
+    """)
+    suspend fun swapSortOrder(id1: Long, id2: Long)
+
+    @Query("UPDATE pages SET notebookId = :targetNotebookId WHERE id = :pageId")
+    suspend fun moveToNotebook(pageId: Long, targetNotebookId: Long)
+
     @Query("SELECT MAX(sortOrder) + 1 FROM pages WHERE notebookId = :notebookId")
     suspend fun getNextSortOrder(notebookId: Long): Int?
 

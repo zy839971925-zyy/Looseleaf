@@ -113,6 +113,7 @@ fun SearchScreen(
                         items(uiState.results, key = { it.page.id }) { result ->
                             SearchResultCard(
                                 result = result,
+                                notebookName = uiState.notebookNames[result.page.notebookId],
                                 onClick = {
                                     onNavigateToEditor(result.page.notebookId, result.page.id)
                                 }
@@ -146,6 +147,7 @@ private fun GuidanceText(text: String) {
 @Composable
 private fun SearchResultCard(
     result: PageSearchResult,
+    notebookName: String?,
     onClick: () -> Unit
 ) {
     Card(
@@ -160,6 +162,14 @@ private fun SearchResultCard(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold
             )
+            if (!notebookName.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = notebookName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                )
+            }
             if (result.snippet.isNotBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(

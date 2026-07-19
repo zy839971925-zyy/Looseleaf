@@ -53,6 +53,10 @@
     <string name="notebook_create_page_failed">Could not create page</string>
     <string name="notebook_delete_page_failed">Could not delete page</string>
     <string name="notebook_operation_success">Done</string>
+    <string name="notebook_move_page_up">Move Up</string>
+    <string name="notebook_move_page_down">Move Down</string>
+    <string name="notebook_pages">%d pages</string>
+    <string name="notebook_move_to_notebook">Move to Notebook...</string>
 
     <!-- Editor Screen -->
     <string name="editor_save">Save</string>
@@ -69,6 +73,12 @@
     <string name="editor_ai_config_required">Please configure API Key in Settings</string>
     <string name="editor_ai_complete">AI action complete</string>
     <string name="editor_ai_failed">AI action failed</string>
+    <string name="editor_ai_apply">Apply</string>
+    <string name="editor_ai_stop">Stop</string>
+    <string name="editor_rename">Rename</string>
+    <string name="editor_export_txt">Export as TXT</string>
+    <string name="editor_export_success">Export successful</string>
+    <string name="editor_export_failed">Export failed</string>
 
     <!-- Import Screen -->
     <string name="import_title">Import Content</string>
@@ -82,6 +92,7 @@
     <string name="import_hide_split">Hide Split Settings</string>
     <string name="import_start">Start Import</string>
     <string name="import_progress">Importing...</string>
+    <string name="import_progress_percent">Importing… %d%%</string>
     <string name="import_success">Successfully imported %d pages</string>
     <string name="import_split_mode_none">Import as Whole</string>
     <string name="import_split_mode_empty_lines">Split by Empty Lines</string>

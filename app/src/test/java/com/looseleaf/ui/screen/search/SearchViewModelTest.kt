@@ -47,6 +47,7 @@ class SearchViewModelTest {
         )
         viewModel = SearchViewModel(
             pageRepository = repository,
+            notebookRepository = notebookRepository,
             notebookId = null
         )
     }

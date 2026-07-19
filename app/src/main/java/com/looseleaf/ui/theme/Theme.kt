@@ -105,37 +105,50 @@ suspend fun publishPersistedAppearancePreferences(
 
 // Claude-like warm light palette
 private val LightColorScheme = lightColorScheme(
-    primary = LooseleafTokens.primary,
+    primary = Color(0xFFD97757),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFF5D5C8),
-    secondary = LooseleafTokens.secondary,
-    onSecondary = Color(0xFF2C2A25),
-    secondaryContainer = Color(0xFFF0EBE4),
+    primaryContainer = Color(0xFFFFE8DD),
+    onPrimaryContainer = Color(0xFF3D1F12),
+    secondary = Color(0xFFC4A882),
+    onSecondary = Color(0xFF2C2C2C),
+    secondaryContainer = Color(0xFFF5F0E8),
+    onSecondaryContainer = Color(0xFF2C2C2C),
     tertiary = Color(0xFF7986CB),
+    onTertiary = Color.White,
     background = Color(0xFFFAF8F5),
-    onBackground = Color(0xFF2C2A25),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF2C2A25),
-    surfaceVariant = Color(0xFFF0EBE4),
+    onBackground = Color(0xFF2C2C2C),
+    surface = Color(0xFFFFFDF8),
+    onSurface = Color(0xFF2C2C2C),
+    surfaceVariant = Color(0xFFF5F0E8),
+    onSurfaceVariant = Color(0xFF5A5A5A),
+    outline = Color(0xFFE0D8CC),
+    outlineVariant = Color(0xFFEDE5D8),
     error = Color(0xFFD32F2F),
     onError = Color.White
 )
 
 // Claude-like warm dark palette
 private val DarkColorScheme = darkColorScheme(
-    primary = LooseleafTokens.darkPrimary,
-    onPrimary = Color(0xFF2C2A25),
-    primaryContainer = Color(0xFF5C3A2E),
-    secondary = LooseleafTokens.darkSecondary,
-    onSecondary = Color(0xFFF5F0EB),
-    secondaryContainer = Color(0xFF4A3F32),
+    primary = Color(0xFFE8A088),
+    onPrimary = Color(0xFF2C2C2C),
+    primaryContainer = Color(0xFF4D2A1C),
+    onPrimaryContainer = Color(0xFFFFE8DD),
+    secondary = Color(0xFFC4A882),
+    onSecondary = Color(0xFF2C2C2C),
+    secondaryContainer = Color(0xFF3D3226),
+    onSecondaryContainer = Color(0xFFF0EBE3),
     tertiary = Color(0xFF9FA8DA),
+    onTertiary = Color(0xFF1A1814),
     background = Color(0xFF1A1814),
-    onBackground = Color(0xFFF5F0EB),
+    onBackground = Color(0xFFF0EBE3),
     surface = Color(0xFF24211C),
-    onSurface = Color(0xFFF5F0EB),
-    surfaceVariant = Color(0xFF2D2A24),
-    error = Color(0xFFEF5350)
+    onSurface = Color(0xFFF0EBE3),
+    surfaceVariant = Color(0xFF2E2A24),
+    onSurfaceVariant = Color(0xFFB8B0A4),
+    outline = Color(0xFF5A554A),
+    outlineVariant = Color(0xFF3D3830),
+    error = Color(0xFFEF5350),
+    onError = Color(0xFF1A1814)
 )
 
 /**

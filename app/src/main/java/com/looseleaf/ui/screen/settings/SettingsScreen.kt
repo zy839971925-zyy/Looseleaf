@@ -36,18 +36,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.looseleaf.LooseleafApp
 import com.looseleaf.R
 import com.looseleaf.domain.model.DarkMode
+import com.looseleaf.ui.screen.settings.AiSettingsDefaults
 import com.looseleaf.ui.theme.LooseleafTokens
 
 /**
- * Settings for the rebuilt core UI only: theme mode, font size, reduced motion, and about.
- * Omits incomplete/destructive/misleading actions (blank callbacks, unfinished font family,
- * inactive import prefs, unverified AI/backup rows, incomplete clear-cache).
+ * Settings: appearance, AI config (API key / base URL / model), and about.
+ * Appearance behavior is unchanged; AI fields persist via [SettingsViewModel].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,10 +113,51 @@ fun SettingsScreen(
             }
 
             item {
+                SettingsSection(stringResource(R.string.settings_ai_section)) {
+                    SettingInfo(
+                        label = stringResource(R.string.settings_ai_api_key),
+                        value = if (uiState.isAiConfigured) {
+                            stringResource(R.string.settings_ai_status_configured)
+                        } else {
+                            stringResource(R.string.settings_ai_status_missing)
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = uiState.aiApiKey,
+                        onValueChange = viewModel::setAiApiKey,
+                        label = { Text(stringResource(R.string.settings_ai_api_key)) },
+                        placeholder = {
+                            Text(stringResource(R.string.settings_ai_api_key_placeholder))
+                        },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = uiState.aiBaseUrl,
+                        onValueChange = viewModel::setAiBaseUrl,
+                        label = { Text(stringResource(R.string.settings_ai_base_url)) },
+                        placeholder = {
+                            Text(stringResource(R.string.settings_ai_base_url_placeholder))
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AiModelDropdown(
+                        selected = uiState.aiModel,
+                        onChanged = viewModel::setAiModel
+                    )
+                }
+            }
+
+            item {
                 SettingsSection(stringResource(R.string.settings_about_section)) {
                     SettingInfo(
                         label = stringResource(R.string.settings_version),
-                        value = "1.0.0"
+                        value = "1.0.2-beta"
                     )
                 }
             }
@@ -185,6 +227,57 @@ private fun ThemeModeDropdown(
                         text = { Text(label) },
                         onClick = {
                             onChanged(mode)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AiModelDropdown(
+    selected: String,
+    onChanged: (String) -> Unit
+) {
+    val modelLabels = mapOf(
+        "deepseek-v4-flash" to stringResource(R.string.ai_model_deepseek_v4_flash),
+        "deepseek-v4-pro" to stringResource(R.string.ai_model_deepseek_v4_pro)
+    )
+    val models = AiSettingsDefaults.MODELS
+    val selectedLabel = modelLabels[selected] ?: selected
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Text(
+            text = stringResource(R.string.settings_ai_model),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it }
+        ) {
+            OutlinedTextField(
+                value = selectedLabel,
+                onValueChange = {},
+                readOnly = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor()
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                models.forEach { model ->
+                    DropdownMenuItem(
+                        text = { Text(modelLabels[model] ?: model) },
+                        onClick = {
+                            onChanged(model)
                             expanded = false
                         }
                     )

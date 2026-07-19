@@ -45,6 +45,7 @@
     <string name="notebook_more">もっと</string>
     <string name="notebook_import_content">コンテンツをインポート</string>
     <string name="notebook_export">全体をエクスポート</string>
+    <string name="notebook_move_to_notebook">ノートブックに移動...</string>
     <string name="notebook_page_options">ページのオプション</string>
     <string name="notebook_delete_page">ページを削除</string>
     <string name="notebook_delete_page_confirm">「%s」を削除しますか？この操作は元に戻せません。</string>
@@ -69,6 +70,8 @@
     <string name="editor_ai_config_required">設定でAPIキーを設定してください</string>
     <string name="editor_ai_complete">AIアクション完了</string>
     <string name="editor_ai_failed">AIアクションに失敗しました</string>
+    <string name="editor_ai_apply">適用</string>
+    <string name="editor_ai_stop">停止</string>
 
     <!-- Import Screen -->
     <string name="import_title">コンテンツをインポート</string>

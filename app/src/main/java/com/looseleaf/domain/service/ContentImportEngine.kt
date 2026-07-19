@@ -23,6 +23,7 @@ open class ContentImportEngine {
 
     /**
      * 从文件导入
+     * @param onProgress progress callback in `0f..100f`
      * @return 列表 of (filename, content)
      */
     open suspend fun importFromFile(
@@ -30,12 +31,13 @@ open class ContentImportEngine {
         notebookId: Long,
         onProgress: (Float) -> Unit = {}
     ): List<ImportChunk> {
+        onProgress(0f)
         return when (file.extension.lowercase()) {
             "txt", "md" -> importPlainText(file)
             "pdf" -> importPdf(file)
             "docx" -> importWord(file)
             "doc" -> throw IllegalArgumentException("仅支持 .docx 格式的 Word 文档，不支持旧版 .doc")
-            "zip" -> importZip(file)
+            "zip" -> importZip(file, onProgress)
             else -> throw IllegalArgumentException("不支持的文件格式: ${file.extension}")
         }.also {
             onProgress(100f)
@@ -146,17 +148,21 @@ open class ContentImportEngine {
      * 导入 ZIP 压缩包
      * 仅识别包内一级目录下的文件，不支持嵌套解压
      */
-    private fun importZip(file: File): List<ImportChunk> {
+    private fun importZip(
+        file: File,
+        onProgress: (Float) -> Unit = {}
+    ): List<ImportChunk> {
         val chunks = mutableListOf<ImportChunk>()
         val zipFile = ZipFile(file)
-        val fileHeaders = zipFile.fileHeaders
+        val fileHeaders = zipFile.fileHeaders.filter { header ->
+            !header.isDirectory &&
+                header.fileName.substringAfterLast('.', "").lowercase() in
+                listOf("txt", "md", "pdf", "docx", "doc")
+        }
+        val total = fileHeaders.size.coerceAtLeast(1)
 
-        for (header in fileHeaders) {
-            if (header.isDirectory) continue
-
-            // 检查是否为支持的格式
+        fileHeaders.forEachIndexed { index, header ->
             val ext = header.fileName.substringAfterLast('.', "").lowercase()
-            if (ext !in listOf("txt", "md", "pdf", "docx", "doc")) continue
 
             // 读取文件内容
             val inputStream = zipFile.getInputStream(header)
@@ -178,6 +184,8 @@ open class ContentImportEngine {
             } finally {
                 tempFile.delete()
             }
+            // Leave headroom under 100 so the outer importFromFile can finish at 100.
+            onProgress(((index + 1f) / total) * 90f)
         }
 
         return if (chunks.isEmpty()) {

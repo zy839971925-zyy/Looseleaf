@@ -45,6 +45,7 @@
     <string name="notebook_more">更多</string>
     <string name="notebook_import_content">匯入內容</string>
     <string name="notebook_export">匯出整本</string>
+    <string name="notebook_move_to_notebook">移動到...</string>
     <string name="notebook_page_options">頁面選項</string>
     <string name="notebook_delete_page">刪除活頁紙</string>
     <string name="notebook_delete_page_confirm">確定要刪除「%s」嗎？此操作不可撤銷。</string>
@@ -69,6 +70,8 @@
     <string name="editor_ai_config_required">請先在設定中配置 API Key</string>
     <string name="editor_ai_complete">AI 操作完成</string>
     <string name="editor_ai_failed">AI 操作失敗</string>
+    <string name="editor_ai_apply">應用</string>
+    <string name="editor_ai_stop">停止</string>
 
     <!-- Import Screen -->
     <string name="import_title">匯入內容</string>

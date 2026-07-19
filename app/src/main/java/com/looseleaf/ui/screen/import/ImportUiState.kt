@@ -16,7 +16,12 @@ data class ImportUiState(
     val deduplicateEnabled: Boolean = false,
     val notebookId: Long = -1L,
     val notebookName: String = "",
-    val operation: OperationState<ImportSummary> = OperationState.Idle
+    val operation: OperationState<ImportSummary> = OperationState.Idle,
+    /**
+     * Determinate import progress in `0f..1f` when the engine reports it.
+     * Null keeps the indeterminate LinearProgressIndicator fallback.
+     */
+    val progress: Float? = null
 )
 
 /**

@@ -1,12 +1,20 @@
 package com.looseleaf.ui.screen.editor
 
 import android.content.ContextWrapper
+import com.looseleaf.data.dao.SettingDao
+import com.looseleaf.data.entity.SettingEntity
 import com.looseleaf.data.repository.InMemoryNotebookDao
 import com.looseleaf.data.repository.InMemoryPageDao
 import com.looseleaf.data.repository.InMemoryTagDao
 import com.looseleaf.data.repository.NotebookRepository
 import com.looseleaf.data.repository.PageRepository
+import com.looseleaf.data.repository.SettingRepository
 import com.looseleaf.data.storage.FileStorageManager
+import com.looseleaf.domain.model.AiAction
+import com.looseleaf.domain.model.AiConfig
+import com.looseleaf.domain.service.AiService
+import com.looseleaf.domain.service.ChatMessage
+import com.looseleaf.ui.screen.settings.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -18,6 +26,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -31,6 +40,9 @@ class EditorViewModelTest {
     private lateinit var contentDir: File
     private lateinit var fileStorage: FailNextWriteFileStorage
     private lateinit var pageRepository: PageRepository
+    private lateinit var settingRepository: SettingRepository
+    private lateinit var settingDao: InMemorySettingDao
+    private lateinit var fakeAi: FakeAiService
     private lateinit var viewModel: EditorViewModel
     private var pageId: Long = -1L
 
@@ -48,12 +60,19 @@ class EditorViewModelTest {
             fileStorage = fileStorage,
             notebookRepository = notebookRepository
         )
+        settingDao = InMemorySettingDao()
+        settingRepository = SettingRepository(settingDao)
+        fakeAi = FakeAiService()
         val notebookId = runBlocking { notebookRepository.insertNotebook("Projects") }
         val page = runBlocking {
             pageRepository.createPage(notebookId = notebookId, title = "Note", content = "Note body")
         }
         pageId = page.id
-        viewModel = EditorViewModel(pageRepository = pageRepository)
+        viewModel = EditorViewModel(
+            pageRepository = pageRepository,
+            settingRepository = settingRepository,
+            aiService = fakeAi
+        )
         viewModel.initialize(pageId)
     }
 
@@ -120,6 +139,46 @@ class EditorViewModelTest {
         assertEquals("Flushed note", pageRepository.readContent(pageId))
     }
 
+    @Test
+    fun `ai action without api key surfaces config required`() = runTest(dispatcher) {
+        advanceUntilIdle()
+        viewModel.performAiAction(AiAction.POLISH)
+        advanceUntilIdle()
+        assertEquals(
+            com.looseleaf.R.string.editor_ai_config_required,
+            viewModel.uiState.value.userMessageResId
+        )
+        assertFalse(viewModel.uiState.value.isAiLoading)
+        assertEquals("Note body", viewModel.uiState.value.content)
+    }
+
+    @Test
+    fun `ai polish replaces content and persists`() = runTest(dispatcher) {
+        advanceUntilIdle()
+        settingDao.upsertSetting(SettingEntity(SettingsViewModel.KEY_AI_API_KEY, "sk-test"))
+        fakeAi.actionResult = "Polished body"
+        viewModel.performAiAction(AiAction.POLISH)
+        advanceUntilIdle()
+        assertEquals("Polished body", viewModel.uiState.value.content)
+        assertEquals(SaveState.Saved, viewModel.uiState.value.saveState)
+        assertEquals("Polished body", pageRepository.readContent(pageId))
+        assertEquals(
+            com.looseleaf.R.string.editor_ai_complete,
+            viewModel.uiState.value.userMessageResId
+        )
+    }
+
+    @Test
+    fun `ai continue appends to content`() = runTest(dispatcher) {
+        advanceUntilIdle()
+        settingDao.upsertSetting(SettingEntity(SettingsViewModel.KEY_AI_API_KEY, "sk-test"))
+        fakeAi.actionResult = "continued"
+        viewModel.performAiAction(AiAction.CONTINUE)
+        advanceUntilIdle()
+        assertEquals("Note body\ncontinued", viewModel.uiState.value.content)
+        assertEquals("Note body\ncontinued", pageRepository.readContent(pageId))
+    }
+
     /**
      * FileStorageManager double that can fail the next writeContent call on demand.
      */
@@ -136,6 +195,67 @@ class EditorViewModelTest {
                 throw IllegalStateException("Simulated write failure")
             }
             super.writeContent(fileName, content)
+        }
+    }
+
+    private class FakeAiService : AiService {
+        var actionResult: String = "ai-result"
+
+        override suspend fun chat(
+            config: AiConfig,
+            messages: List<ChatMessage>,
+            model: String
+        ): String = actionResult
+
+        override suspend fun embed(
+            config: AiConfig,
+            text: String,
+            model: String
+        ): FloatArray = FloatArray(0)
+
+        override suspend fun embedBatch(
+            config: AiConfig,
+            texts: List<String>
+        ): List<FloatArray> = emptyList()
+
+        override suspend fun generateTitle(
+            config: AiConfig,
+            content: String,
+            model: String
+        ): String = "title"
+
+        override suspend fun generateTags(
+            config: AiConfig,
+            content: String,
+            count: Int,
+            model: String
+        ): List<String> = emptyList()
+
+        override suspend fun aiAction(
+            config: AiConfig,
+            content: String,
+            action: AiAction,
+            model: String
+        ): String = actionResult
+    }
+
+    private class InMemorySettingDao : SettingDao {
+        private val settings = mutableMapOf<String, SettingEntity>()
+
+        override suspend fun getSetting(key: String): SettingEntity? = settings[key]
+
+        override suspend fun getAllSettings(): List<SettingEntity> = settings.values.toList()
+
+        override suspend fun upsertSetting(setting: SettingEntity) {
+            settings[setting.key] = setting
+        }
+
+        override suspend fun deleteSetting(key: String) {
+            settings.remove(key)
+        }
+
+        override suspend fun clearAllSettings() {
+            settings.clear()
         }
     }
 }

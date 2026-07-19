@@ -158,8 +158,8 @@ fun AiChatScreen(
 }
 
 @Composable
-private fun ChatBubble(message: com.looseleaf.ui.screen.ai_chat.AiChatViewModel.ChatMessage) {
-    val isUser = message.role == com.looseleaf.ui.screen.ai_chat.AiChatViewModel.Role.USER
+private fun ChatBubble(message: AiChatViewModel.UiMessage) {
+    val isUser = message.role == AiChatViewModel.Role.USER
 
     Box(
         modifier = Modifier.fillMaxWidth(),

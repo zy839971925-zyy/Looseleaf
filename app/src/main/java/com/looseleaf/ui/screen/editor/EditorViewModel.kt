@@ -7,6 +7,14 @@ import com.looseleaf.LooseleafApp
 import com.looseleaf.R
 import com.looseleaf.data.database.AppDatabase
 import com.looseleaf.data.repository.PageRepository
+import com.looseleaf.data.repository.SettingRepository
+import com.looseleaf.domain.model.AiAction
+import com.looseleaf.domain.model.AiConfig
+import com.looseleaf.domain.service.AiService
+import com.looseleaf.domain.service.ChatMessage
+import com.looseleaf.domain.service.DeepSeekAiService
+import com.looseleaf.ui.screen.settings.AiSettingsDefaults
+import com.looseleaf.ui.screen.settings.SettingsViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,21 +26,28 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Editor ViewModel — single source of truth for page content and durable autosave.
+ * Editor ViewModel — page content, durable autosave, and fire-and-wait AI actions.
  *
  * Edits share one debounce job so only the latest content is written. [flushSave]
  * cancels any pending debounce and persists immediately (used before back navigation).
+ * AI actions call [AiService.aiAction] non-streaming and apply the full result.
  */
 class EditorViewModel(
-    private val pageRepository: PageRepository
+    private val pageRepository: PageRepository,
+    private val settingRepository: SettingRepository,
+    private val aiService: AiService = DeepSeekAiService()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditorUiState())
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
 
+    private val _aiStreamContent = MutableStateFlow("")
+    val aiStreamContent: StateFlow<String> = _aiStreamContent.asStateFlow()
+
     private var pageId: Long = -1L
     private var debounceJob: Job? = null
     private var loadJob: Job? = null
+    private var aiJob: Job? = null
     private val saveMutex = Mutex()
 
     fun initialize(pageId: Long) {
@@ -40,8 +55,15 @@ class EditorViewModel(
         this.pageId = pageId
         debounceJob?.cancel()
         loadJob?.cancel()
+        aiJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(saveState = SaveState.Loading) }
+            _uiState.update {
+                it.copy(
+                    saveState = SaveState.Loading,
+                    isAiLoading = false,
+                    userMessageResId = null
+                )
+            }
             val page = pageRepository.getPageById(pageId)
             val content = pageRepository.readContent(pageId).orEmpty()
             _uiState.value = EditorUiState(
@@ -53,7 +75,7 @@ class EditorViewModel(
     }
 
     fun onContentChanged(content: String) {
-        if (pageId < 0L) return
+        if (pageId < 0L || _uiState.value.isAiLoading) return
         _uiState.update {
             it.copy(content = content, saveState = SaveState.Editing)
         }
@@ -95,6 +117,214 @@ class EditorViewModel(
             pageRepository.updateTitle(pageId, trimmed)
             _uiState.update { it.copy(title = trimmed) }
         }
+    }
+
+    fun clearUserMessage() {
+        _uiState.update { it.copy(userMessageResId = null) }
+    }
+
+    /**
+     * Fire-and-wait AI action: loads config from settings, runs [AiService.aiAction],
+     * then applies result to content (append for CONTINUE, replace otherwise) and autosaves.
+     */
+    fun performAiAction(action: AiAction) {
+        if (pageId < 0L || _uiState.value.isAiLoading) return
+        if (_uiState.value.saveState is SaveState.Loading) return
+
+        aiJob?.cancel()
+        aiJob = viewModelScope.launch {
+            _uiState.update { it.copy(isAiLoading = true, userMessageResId = null) }
+            try {
+                val apiKey = settingRepository.getString(SettingsViewModel.KEY_AI_API_KEY, "")
+                if (apiKey.isBlank()) {
+                    _uiState.update {
+                        it.copy(
+                            isAiLoading = false,
+                            userMessageResId = R.string.editor_ai_config_required
+                        )
+                    }
+                    return@launch
+                }
+                val baseUrl = settingRepository
+                    .getString(SettingsViewModel.KEY_AI_BASE_URL, SettingsViewModel.DEFAULT_AI_BASE_URL)
+                    .ifBlank { SettingsViewModel.DEFAULT_AI_BASE_URL }
+                val model = settingRepository
+                    .getString(SettingsViewModel.KEY_AI_MODEL, SettingsViewModel.DEFAULT_AI_MODEL)
+                    .ifBlank { SettingsViewModel.DEFAULT_AI_MODEL }
+
+                val config = AiConfig(
+                    apiKey = apiKey,
+                    baseUrl = baseUrl,
+                    model = model
+                )
+                val sourceContent = _uiState.value.content
+                val result = aiService.aiAction(
+                    config = config,
+                    content = sourceContent,
+                    action = action,
+                    model = model
+                )
+                if (result.isBlank()) {
+                    _uiState.update {
+                        it.copy(
+                            isAiLoading = false,
+                            userMessageResId = R.string.editor_ai_failed
+                        )
+                    }
+                    return@launch
+                }
+
+                val applied = when (action) {
+                    AiAction.CONTINUE -> {
+                        if (sourceContent.isBlank()) result else sourceContent + "\n" + result
+                    }
+                    AiAction.REWRITE, AiAction.SUMMARIZE, AiAction.POLISH -> result
+                }
+
+                // Cancel pending debounce; write through the same content path as typing.
+                debounceJob?.cancel()
+                debounceJob = null
+                _uiState.update {
+                    it.copy(
+                        content = applied,
+                        saveState = SaveState.Editing,
+                        isAiLoading = false,
+                        userMessageResId = R.string.editor_ai_complete
+                    )
+                }
+                persistContent(applied)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isAiLoading = false,
+                        userMessageResId = R.string.editor_ai_failed
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Stream-based AI action: exposes incremental chunks via [aiStreamContent].
+     * The UI layer shows a dialog with live text; call [cancelAiAction] to stop,
+     * or [applyStreamResult] to persist the result.
+     */
+    fun performAiActionStreaming(action: AiAction) {
+        if (pageId < 0L || _uiState.value.isAiLoading) return
+
+        aiJob?.cancel()
+        aiJob = viewModelScope.launch {
+            _uiState.update { it.copy(isAiLoading = true, userMessageResId = null) }
+            _aiStreamContent.value = ""
+
+            try {
+                val apiKey = settingRepository.getString(SettingsViewModel.KEY_AI_API_KEY, "")
+                if (apiKey.isBlank()) {
+                    _uiState.update {
+                        it.copy(
+                            isAiLoading = false,
+                            userMessageResId = R.string.editor_ai_config_required
+                        )
+                    }
+                    return@launch
+                }
+
+                val baseUrl = settingRepository
+                    .getString(SettingsViewModel.KEY_AI_BASE_URL, SettingsViewModel.DEFAULT_AI_BASE_URL)
+                    .ifBlank { SettingsViewModel.DEFAULT_AI_BASE_URL }
+                val model = settingRepository
+                    .getString(SettingsViewModel.KEY_AI_MODEL, SettingsViewModel.DEFAULT_AI_MODEL)
+                    .ifBlank { SettingsViewModel.DEFAULT_AI_MODEL }
+
+                val config = AiConfig(
+                    apiKey = apiKey,
+                    baseUrl = baseUrl,
+                    model = model
+                )
+                val sourceContent = _uiState.value.content
+
+                val prompt = when (action) {
+                    AiAction.CONTINUE -> "请续写以下内容：\n\n$sourceContent"
+                    AiAction.REWRITE -> "请改写以下内容，保持原意但改变表达方式：\n\n$sourceContent"
+                    AiAction.SUMMARIZE -> "请总结以下内容：\n\n$sourceContent"
+                    AiAction.POLISH -> "请润色以下内容，使其更加通顺优美：\n\n$sourceContent"
+                }
+                val messages = listOf(
+                    ChatMessage("system", "你是一个专业的写作助手。"),
+                    ChatMessage("user", prompt)
+                )
+
+                val fullResult = aiService.chatStream(
+                    config = config,
+                    messages = messages,
+                    onChunk = { chunk ->
+                        _aiStreamContent.value += chunk
+                    },
+                    model = model
+                )
+
+                _uiState.update {
+                    it.copy(
+                        isAiLoading = false,
+                        aiStreamContent = fullResult
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isAiLoading = false,
+                        userMessageResId = R.string.editor_ai_failed
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelAiAction() {
+        aiJob?.cancel()
+        _aiStreamContent.value = ""
+        _uiState.update { it.copy(isAiLoading = false, aiStreamContent = "") }
+    }
+
+    /**
+     * Apply the streamed AI result to the editor content.
+     * [action] determines how the result is merged: CONTINUE appends, others replace.
+     */
+    fun applyStreamResult(action: AiAction) {
+        val result = _aiStreamContent.value
+        if (result.isBlank()) return
+
+        val sourceContent = _uiState.value.content
+        val applied = when (action) {
+            AiAction.CONTINUE -> {
+                if (sourceContent.isBlank()) result else sourceContent + "\n" + result
+            }
+            AiAction.REWRITE, AiAction.SUMMARIZE, AiAction.POLISH -> result
+        }
+
+        viewModelScope.launch {
+            debounceJob?.cancel()
+            debounceJob = null
+            _uiState.update {
+                it.copy(
+                    content = applied,
+                    saveState = SaveState.Editing,
+                    aiStreamContent = ""
+                )
+            }
+            persistContent(applied)
+            _aiStreamContent.value = ""
+        }
+    }
+
+    /** Discard the stream result without applying it. */
+    fun discardStreamResult() {
+        _aiStreamContent.value = ""
+        _uiState.update { it.copy(aiStreamContent = "") }
     }
 
     private suspend fun persistContent(content: String) {
@@ -147,7 +377,12 @@ class EditorViewModel(
                 tagDao = database.tagDao(),
                 fileStorage = LooseleafApp.getFileStorage()
             )
-            return EditorViewModel(pageRepo) as T
+            val settingRepo = SettingRepository(database.settingDao())
+            return EditorViewModel(
+                pageRepository = pageRepo,
+                settingRepository = settingRepo,
+                aiService = DeepSeekAiService()
+            ) as T
         }
     }
 }

@@ -60,6 +60,10 @@
     <string name="notebook_create_page_failed">创建活页纸失败</string>
     <string name="notebook_delete_page_failed">删除活页纸失败</string>
     <string name="notebook_operation_success">操作完成</string>
+    <string name="notebook_move_page_up">上移</string>
+    <string name="notebook_move_page_down">下移</string>
+    <string name="notebook_pages">共 %d 张</string>
+    <string name="notebook_move_to_notebook">移动到...</string>
 
     <!-- Editor Screen -->
     <string name="editor_save">保存</string>
@@ -76,6 +80,12 @@
     <string name="editor_ai_config_required">请先在设置中配置 API Key</string>
     <string name="editor_ai_complete">AI 操作完成</string>
     <string name="editor_ai_failed">AI 操作失败</string>
+    <string name="editor_ai_apply">应用</string>
+    <string name="editor_ai_stop">停止</string>
+    <string name="editor_rename">重命名</string>
+    <string name="editor_export_txt">导出为 TXT</string>
+    <string name="editor_export_success">导出成功</string>
+    <string name="editor_export_failed">导出失败</string>
 
     <!-- Import Screen -->
     <string name="import_title">导入内容</string>
@@ -89,6 +99,7 @@
     <string name="import_hide_split">收起拆分设置</string>
     <string name="import_start">开始导入</string>
     <string name="import_progress">导入中...</string>
+    <string name="import_progress_percent">导入中… %d%%</string>
     <string name="import_success">成功导入 %d 张活页纸</string>
     <string name="import_split_mode_none">整体导入</string>
     <string name="import_split_mode_empty_lines">空行拆分</string>
@@ -133,6 +144,8 @@
     <string name="settings_ai_base_url">Base URL</string>
     <string name="settings_ai_base_url_placeholder">https://api.deepseek.com/v1</string>
     <string name="settings_ai_model">模型选择</string>
+    <string name="ai_model_deepseek_v4_flash">DeepSeek V4 Flash (快速)</string>
+    <string name="ai_model_deepseek_v4_pro">DeepSeek V4 Pro (深度)</string>
     <string name="settings_ai_save">保存 AI 配置</string>
     <string name="settings_appearance_section">外观设置</string>
     <string name="settings_dark_mode">深色模式</string>
@@ -252,7 +265,6 @@
 
     <!-- Editor Screen -->
     <string name="editor_share_untitled">分享活页纸</string>
-    <string name="editor_rename">重命名</string>
 
     <!-- Batch Export -->
     <string name="batch_export_progress" formatted="false">正在导出: %s (%d%%)</string>

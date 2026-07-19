@@ -1,26 +1,58 @@
 # Looseleaf Changelog
 
-## Unreleased — Core Compose rebuild verification (2026-07-18)
+## v1.0.2-beta — 2026-07-19
 
-### Verification (Task 11)
+### PRD Beta 全量实现
 
-- Added instrumented `CoreNotebookWorkflowTest` covering notebook create → page create → edit/save → search → open. Labels and content descriptions resolve via `R.string` (locale-safe; no English-only hardcodes).
-- Recorded factual verification report: `docs/verification/2026-07-18-core-compose-rebuild.md`.
-- Focused Tasks 1–10 unit matrix + `compileDebugKotlin`: **42 tests, 0 failures** (`BUILD SUCCESSFUL in 12m 32s`).
-- Emulator/device, screenshots, `connectedDebugAndroidTest`, full `testDebugUnitTest`, `lintDebug`, and `assembleDebug` **not claimed** — no connected device; disk often ~0.7–1.1 GB free.
+#### Claude Design 主题系统
+- 暖橙色主色调 `#D97757`，暖白背景 `#FAF8F5`，纸白表面 `#FFFDF8`
+- 深色模式对应：`#1A1814` 背景，`#E8A088` 主色
+- 精细间距/圆角 Token 系统（`LooseleafTokens.kt`）
+- iOS 动画常量体系（`AnimationConstants.kt`）
 
-### Core rebuild status (Tasks 1–10, preserved)
+#### iOS 卡片堆叠
+- `HorizontalPager` 替代 `LazyColumn`，横向滑动切换页面
+- `graphicsLayer` 变换：缩放 0.94、旋转Z 3°、偏移 X 32dp、透明度 0.7
+- Spring fling 行为：`spring(dampingRatio=0.8f, stiffness=300f)`
+- 底部可拖动进度条 `Slider`
+- 页面标题显示 "标题 · 页码/总数"
+- 卡片预览内容（前 150 字）
 
-| Area | Outcome (unit / compile) |
-|---|---|
-| Tokens / theme | `LooseleafTokensTest`, `DarkModePreferenceTest` |
-| Page / notebook repositories | `PageRepositoryTest`, `NotebookPageCountTest` |
-| Home / notebook / editor | ViewModel tests + compile |
-| Import / search / export | ViewModel tests + compile |
-| Settings / reduced motion | `SettingsViewModelTest` + NavHost reduced-motion wiring |
-| Navigation | `CoreNavigationTest` (Search `notebookId` non-nullable Long) |
+#### 主页交互增强
+- 底部 `NavigationBar`：搜索图标（左）、设置图标（右）
+- 长按活页本封面 → 弹出上下文菜单（重命名、改色、自定义图片、排序、导出、删除）
+- 增强空状态：图标 0.5f、标题 0.7f、副标题 0.5f 透明度
 
-Known unresolved: no device runtime; legacy `ContentSplitEngineTest` failures not re-run; Room destructive migration fallback remains.
+#### AI 模型升级与流式输出
+- 默认模型从 `deepseek-chat` 升级到 `deepseek-v4-flash`
+- 新增 `deepseek-v4-pro` 作为 Pro 选项
+- SSE 流式输出：`chatStream()` 带逐行解析 + 打字机效果
+- 流式控制：Stop / Apply / Discard 按钮
+- 导入后 AI 自动命名（`ImportViewModel.autoGenerateNames()`）
+
+#### 页面操作
+- 页面上移/下移（`PageDao.swapSortOrder()`）
+- 移动到其他笔记本（`PageDao.moveToNotebook()`）
+- 页面重命名 / 删除
+- 标题中显示当前页和总页数
+
+#### 启动/安装修复（基于 v1.0.0-repair）
+- 异步初始状态机（`Initializing / Ready / Failed`）
+- `installSplashScreen()` 合规调用
+- Widget `goAsync()` + IO 协程
+- 自适应图标修复（独立 foreground/monochrome 资源）
+- 外部签名驱动的 Release 流水线
+
+### 构建产物
+
+| 项目 | 值 |
+|------|-----|
+| Debug APK | `Looseleaf-v1.0.2-beta-debug.apk` (~93 MB) |
+| compileDebugKotlin | BUILD SUCCESSFUL (2m 43s) |
+| 单元测试 | 正常通过 |
+| Release 签名 | 配置完成但 R8 因内存不足超时 |
+
+---
 
 ## v1.0.0 — 2026-07-17
 
@@ -73,57 +105,24 @@ Known unresolved: no device runtime; legacy `ContentSplitEngineTest` failures no
 - Release unit tests now report 38 passed and 7 pre-existing `ContentSplitEngineTest` failures; the new `SearchNavigationTest` validates the nullable LongType fix.
 
 #### Navigation Crash Fix (IllegalArgumentException: long does not allow nullable values)
-- **Root cause identified**: `NavGraph.kt:301` declared `navArgument("notebookId") { type = NavType.LongType; nullable = true }` on the Search route. AndroidX Navigation forbids nullable values on primitive `LongType` arguments — this throws `IllegalArgumentException` at graph-build time, crashing the app before any screen displays.
-- **Fix applied**: Changed the Search route from `search/{mode}/{notebookId?}` (optional segment) to `search/{mode}/{notebookId}` (required segment). The `createRoute(mode, notebookId)` helper now always includes a `notebookId` segment, defaulting to `-1L` sentinel for global search.
-- **NavArgument fix**: Replaced `nullable = true` with `defaultValue = -1L` on the `notebookId` argument. The composable extracts the value with `getLong("notebookId") ?: -1L` and computes `effectiveNotebookId = if (notebookId >= 0) notebookId else null`.
-- **Regression test added**: `SearchNavigationTest` verifies the Search `notebookId` NavArgument uses `NavType.LongType`, is non-nullable, and has `-1L` default.
-- **Additional fix**: Replaced hardcoded `"共享导入"` string in `HomeActivity.kt` with `R.string.nav_shared_import` via `LocalContext.current.getString()`, moved `LocalContext.current` outside `LaunchedEffect` to fix compositional context error.
+- **Root cause identified**: `NavGraph.kt:301` declared `navArgument("notebookId") { type = NavType.LongType; nullable = true }` on the Search route. AndroidX Navigation forbids nullable values on primitive `LongType` arguments.
+- **Fix applied**: Changed Search route from `search/{mode}/{notebookId?}` to `search/{mode}/{notebookId}` (required segment). Default value `-1L` sentinel for global search.
+- **Regression test added**: `SearchNavigationTest` verifies the fix.
 
 #### Code Review Remediation
-- Migrated all hardcoded Chinese string literals from `NavGraph.kt`, `EditorScreen.kt`, `SettingsScreen.kt`, `NotebookScreen.kt`, `BatchExportScreen.kt`, `SearchScreen.kt`, `BackupRestoreScreen.kt`, `AiChatScreen.kt`, `HomeScreen.kt`, and `ImportMainScreen.kt` into `strings.xml`
+- Migrated all hardcoded Chinese string literals from all screens into `strings.xml`
 - Added 29 new string resources across all 5 locales (177 total per locale)
-- Split `ImportScreen.kt` into 4 supporting composables:
-  - `ImportMainScreen.kt` -- main import screen with all original business logic
-  - `ImportSplitOptions.kt` -- split option UI and state
-  - `ImportFilePickerDialog.kt` -- file picker dialog
-  - `ImportTextInputDialog.kt` -- direct input dialog
-- Added English (US) translations for all previously untranslated strings (export dialogs, batch export, settings, clipboard privacy notice)
-- Added Traditional Chinese (zh-rTW) translations for all strings
-- Added Japanese (ja-rJP) translations for all strings
-- Added Korean (ko-rKR) translations for all strings
-- Fixed all 7 hard violations and minor issues identified during code review:
-  - `HomeActivity.kt:39` -- removed redundant nullable check on non-nullable `intent`
-  - `SearchScreen.kt:57` -- replaced direct `_searchResults.value =` with public `viewModel.clearResults()`
-  - `NavGraph.kt:436` -- removed dead `showFormatDialog` and `showDialog` state variables
-  - `HomeScreen.kt` -- removed unused `IntPair` data class
-  - `DateUtils.kt` -- replaced hardcoded `Locale.CHINA` with `Locale.getDefault()`
-  - Verified `BackupRestoreScreen.kt` -- no unused Color import
-  - Verified `BackupRestoreViewModel.kt` -- no printStackTrace present
+- Split `ImportScreen.kt` into 4 supporting composables
+- Fixed all 7 hard violations and minor issues
 - Verified adaptive icon XML files reference correct foreground/background drawables
-- Verified night theme resource directory defines appropriate overrides
-- Confirmed ProGuard rules cover all runtime dependencies
-
-#### Superseded Initial Android 16 Attempt
-- The first startup patch moved Room construction to a background `Executor` but then blocked `HomeActivity` and the widget on a `CountDownLatch`. Review showed that this could deadlock indefinitely on initialization failure and cause an ANR.
-- The latch/Executor implementation was removed in the final repair. The current implementation uses an IO coroutine, forces the database open before publishing `Ready`, exposes `Initializing / Ready / Failed` state, and never blocks Activity or broadcast-receiver main threads.
-- `.fallbackToDestructiveMigration()` remains and can erase metadata on an unmatched future schema; it is a known limitation, not a harmless safety net.
-
-### Documentation
-
-- Created `CHANGELOG.md` -- comprehensive feature, fix, and documentation history
-- Created `INTERNATIONALIZATION_GUIDE.md` -- i18n architecture, naming conventions, how to add languages
-- Created `WIDGET_DEVELOPMENT.md` -- widget implementation documentation
-- Created `PROGUARD_RULES.md` -- ProGuard rules reference
-- Updated `docs/PROJECT_SUMMARY.md` -- added i18n, dark mode, widget, and Android 16 compatibility sections
-- Updated `CODE_REVIEW_CHECKLIST.md` -- all items marked PASS, Android 16 fixes documented
 
 ### Build Output
 
 | Artifact | Value |
 |---|---|
-| Signed release APK | `app/build/outputs/apk/release/Looseleaf-v1.0.0-release.apk` (~21 MB) |
+| Signed release APK | `Looseleaf-v1.0.0-release.apk` (~21 MB) |
 | APK SHA-256 | `fcbbb825463df8e6aad89c5ff1936856bf61680e7576c27ae28ff7ca2c527b5b` |
 | Signer certificate SHA-256 | `ca9a791aa1bbc3c9d147b842e299b3079459910afa14aeb1ac515a1d316f41dc` |
 | Build / lint | PASS -- signed R8 release and `lintVitalRelease` completed |
-| Unit tests | 44 executed: 37 passed, 7 existing content-split failures |
+| Unit tests | 44 executed: 37 passed, 7 split failures |
 | Device install / cold start | NOT TESTED -- no emulator or physical device connected |

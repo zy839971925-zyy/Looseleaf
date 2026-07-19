@@ -197,4 +197,8 @@ open class PageRepository(
      * 获取所有活页纸（不分笔记本）
      */
     suspend fun getAllPages(): List<PageEntity> = pageDao.getAllPages()
+
+    suspend fun swapSortOrder(id1: Long, id2: Long) = pageDao.swapSortOrder(id1, id2)
+
+    suspend fun moveToNotebook(pageId: Long, targetNotebookId: Long) = pageDao.moveToNotebook(pageId, targetNotebookId)
 }
