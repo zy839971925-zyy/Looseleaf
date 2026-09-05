@@ -294,8 +294,8 @@ class ImportViewModel(
                 model = settingRepository
                     .getString("ai_model", "deepseek-v4-flash")
                     .ifBlank { "deepseek-v4-flash" }
-            )
-            val pages = pageRepository.getPagesByNotebook(notebookId).first()
+)
+            val pages = pageRepository.getPagesByNotebook(notebookId).firstOrNull() ?: return@launch
 
             pages.forEachIndexed { index, page ->
                 val content = pageRepository.readContent(page.id).orEmpty()

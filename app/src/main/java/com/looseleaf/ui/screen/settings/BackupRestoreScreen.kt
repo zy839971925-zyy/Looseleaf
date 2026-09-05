@@ -85,7 +85,7 @@ fun BackupRestoreScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     if (lastBackupTime != null) {
                         Text(
-                            text = lastBackupTime!!,
+                            text = lastBackupTime,
                             style = MaterialTheme.typography.bodyLarge
                         )
                     } else {
